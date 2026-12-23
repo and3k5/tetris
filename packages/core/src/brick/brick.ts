@@ -5,6 +5,19 @@ import { createRotatedBlocks, rotateLeft, rotateRight, rotateTwice } from "./blo
 
 export type Blocks = boolean[][];
 
+/** Where to move a brick that has no room to rotate: first aside, then up. The longest go to 2. */
+const KICKS = [
+    [0, 0],
+    [-1, 0],
+    [1, 0],
+    [-2, 0],
+    [2, 0],
+    [0, -1],
+    [-1, -1],
+    [1, -1],
+    [0, -2],
+];
+
 export class Brick {
     private _x = undefined;
     private _y = undefined;
@@ -113,9 +126,23 @@ export class Brick {
         }
     }
 
+    /** Puts the brick at the top, or partly above it when the bricks there are in the way. */
     resetPosition() {
         this.x = Math.round(this.game.width / 2 - this.blocks[0].length / 2);
-        this.y = Math.round(0 - this.blocks.length);
+        const top = 0 - this.getBlockY();
+        const hidden = -this.getHeight();
+        for (let y = top; y > hidden; y--) {
+            this.y = y;
+            if (this.validatePosition()) return true;
+        }
+        this.y = hidden;
+        return false;
+    }
+
+    /** Turns the brick back to how it first appeared */
+    resetRotation() {
+        this.blocks = Brick.rotateBlocks(this.blocks, -this._rotation);
+        this._rotation = 0;
     }
 
     getAbsoluteBlocks(blocks = null, x = 0, y = 0) {
@@ -195,21 +222,9 @@ export class Brick {
         return high - low + 1;
     }
 
+    /** The number of empty rows at the top of the blocks */
     getBlockY() {
-        let cnt = 0;
-        let rtn = 0;
-        for (const i1 in this.blocks) {
-            for (const i2 in this.blocks[i1]) {
-                if (this.blocks[i1][i2] === false) {
-                    cnt++;
-                }
-            }
-            if (cnt == this.blocks[0].length) {
-                rtn++;
-            } else {
-                return rtn;
-            }
-        }
+        return this.blocks.findIndex((row) => row.includes(true));
     }
 
     getBlockX() {
@@ -289,44 +304,38 @@ export class Brick {
     }
 
     rotate(Throw = false, direction: 1 | -1 = 1) {
-        if (this.game.running) {
-            const blocks2 =
-                direction === -1 ? this.createRotatedLeftBlocks() : this.createRotatedRightBlocks();
-            if (this.canRotate(Throw, blocks2)) {
-                //yeah
-                this.requestUpdate();
-            } else {
-                const blockX = Brick.calcBlockX(blocks2);
-                const width = Brick.calcWidth(blocks2);
+        if (!this.game.running) return false;
 
-                if (
-                    !Brick.calcValidPosition_xOutRight(0, false, this.x, blockX, width, this.game)
-                ) {
-                    this.x--;
-                    if (this.rotate_okay(this, blocks2)) {
-                        // yeah
-                        this.requestUpdate();
-                    } else {
-                        this.x++;
-                        return false;
-                    }
-                } else if (!Brick.calcValidPosition_xOutLeft(0, false, this.x, blockX)) {
-                    this.x++;
-                    if (this.rotate_okay(this, blocks2)) {
-                        //yeah
-                        this.requestUpdate();
-                    } else {
-                        this.x--;
-                        return false;
-                    }
-                } else {
-                    return false;
-                }
-            }
+        const blocks =
+            direction === -1 ? this.createRotatedLeftBlocks() : this.createRotatedRightBlocks();
 
-            this.blocks = blocks2;
-            this._rotation = (this._rotation + 4 + direction) % 4;
+        const kick = KICKS.find(([x, y]) =>
+            (Math.abs(x) < 2 && Math.abs(y) < 2) || blocks.length >= 4
+                ? Brick.calcValidPosition(
+                      x,
+                      y,
+                      false,
+                      this.x,
+                      this.y,
+                      blocks,
+                      this.game.bricks,
+                      this.game,
+                      this.guid,
+                  )
+                : false,
+        );
+        if (kick == null) {
+            if (Throw === true) throw new Error("There is no room to rotate the brick");
+            return false;
         }
+
+        this.x += kick[0];
+        this.y += kick[1];
+        this.blocks = blocks;
+        this._rotation = (this._rotation + 4 + direction) % 4;
+        this.requestUpdate();
+        if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamerotate");
+        return true;
     }
 
     get rotation() {
@@ -417,9 +426,9 @@ export class Brick {
 
     moveleft(Throw = false) {
         if (this.game.running) {
-            if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamemove");
             if (this.canMoveLeft(Throw)) {
                 this.x--;
+                if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamemove");
                 return true;
             } else {
                 if (Throw === true) throw new Error("Unknown reason");
@@ -499,9 +508,9 @@ export class Brick {
 
     moveright(Throw = false) {
         if (this.game.running) {
-            if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamemove");
             if (this.canMoveRight(Throw)) {
                 this.x++;
+                if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamemove");
                 return true;
             } else {
                 if (Throw === true) throw new Error("Unknown reason");
@@ -524,24 +533,22 @@ export class Brick {
 
     smashdown(Throw = false) {
         if (this.canSmashDown(Throw)) {
-            if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamebump");
-            this.moving = false;
             this.y = this.getLowestPosition();
-            this.requestUpdate();
-            if (this.y + this.getBlockY() >= 0) {
-                const sliced = this.slice_up();
-                this.game.bricks.splice(this.findMe(), 1);
-                for (const i in sliced) {
-                    this.game.bricks.push(sliced[i]);
-                }
-                this.game.checkLines();
-                this.game.addNewBrick();
-                this.game.HOLDINGCOUNT = 0;
-            } else {
-                this.game.loseView();
-                if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamelose");
-            }
+            this.lock();
         }
+    }
+
+    /** Leaves the brick where it is, and goes on with the next one */
+    lock() {
+        if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamebump");
+        this.moving = false;
+        this.requestUpdate();
+        if (this.y + this.getBlockY() < 0) {
+            this.game.loseView();
+            return;
+        }
+        this.game.bricks.splice(this.findMe(), 1, ...this.slice_up());
+        this.game.brickLocked();
     }
 
     canMoveDown(Throw = false) {
@@ -558,30 +565,9 @@ export class Brick {
     }
 
     movedown(Throw = false) {
-        if (this.game.running) {
-            if (this.moving) {
-                if (this.canMoveDown(Throw)) {
-                    this.y++;
-                } else {
-                    this.moving = false;
-                    if (this.ingame === true) this.game.runEvent("fx", null, "sound", "gamebump");
-                    if (this.y + this.getBlockY() >= 0) {
-                        const sliced = this.slice_up();
-                        this.game.bricks.splice(this.findMe(), 1);
-                        for (const i in sliced) {
-                            this.game.bricks.push(sliced[i]);
-                        }
-                        this.game.checkLines();
-                        this.game.addNewBrick();
-                        this.game.HOLDINGCOUNT = 0;
-                    } else {
-                        this.game.loseView();
-                        if (this.ingame === true)
-                            this.game.runEvent("fx", null, "sound", "gamelose");
-                    }
-                }
-            }
-        }
+        if (!this.game.running || !this.moving) return;
+        if (this.canMoveDown(Throw)) this.y++;
+        else this.lock();
     }
 
     getLowestPosition(addX = 0) {

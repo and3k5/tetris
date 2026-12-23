@@ -1,6 +1,7 @@
+import type { CanvasSizes } from "./engine/WebGraphicEngine";
+
 export const BOARD_COLUMNS = 10;
 export const BOARD_ROWS = 20;
-const PREVIEW_BLOCKS = 6;
 const MAX_BLOCK_SIZE = 40;
 
 /** The largest block, in css pixels, that fits the board and is a whole number of real pixels. */
@@ -18,13 +19,15 @@ export class BoardLayout {
         private _root: HTMLElement,
         private _stage: HTMLElement,
         private _board: HTMLElement,
-        private _preview: HTMLElement,
-        private _onResize: (sizes: { brickSize: number; previewBrickSize: number }) => void,
+        private _holding: HTMLElement,
+        private _next: HTMLElement,
+        private _onResize: (sizes: CanvasSizes) => void,
     ) {
         const observer = new ResizeObserver(() => this.update());
         observer.observe(this._root);
         observer.observe(this._stage);
-        observer.observe(this._preview);
+        observer.observe(this._holding);
+        observer.observe(this._next);
         // the pixel ratio changes on zoom, or when the window moves to another screen
         window.addEventListener("resize", () => this.update());
         this.update();
@@ -45,13 +48,11 @@ export class BoardLayout {
         this._board.style.height = `${this.blockSize * BOARD_ROWS}px`;
 
         const brickSize = Math.round(this.blockSize * pixelRatio);
-        const previewBrickSize = Math.max(
-            1,
-            Math.round((this._preview.clientWidth * pixelRatio) / PREVIEW_BLOCKS),
-        );
-        const key = `${brickSize}/${previewBrickSize}`;
+        const previewSize = Math.max(1, Math.round(this._holding.clientWidth * pixelRatio));
+        const nextVertical = this._next.clientHeight > this._next.clientWidth;
+        const key = `${brickSize}/${previewSize}/${nextVertical}`;
         if (key === this._sent) return;
         this._sent = key;
-        this._onResize({ brickSize, previewBrickSize });
+        this._onResize({ brickSize, previewSize, nextVertical });
     }
 }

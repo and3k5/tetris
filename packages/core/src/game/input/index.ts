@@ -7,7 +7,11 @@ export class InputController {
     }
 
     get acceptsInput() {
-        return this._game.running === true && this._game.paused !== true;
+        return (
+            this._game.running === true &&
+            this._game.paused !== true &&
+            this._game.clearingRows.length === 0
+        );
     }
 
     smashDown() {
@@ -17,22 +21,22 @@ export class InputController {
 
     left() {
         if (!this.acceptsInput) return;
-        this._game.getMovingBrick().moveleft();
+        if (this._game.getMovingBrick().moveleft()) this._game.brickAdjusted();
     }
 
     rotate() {
         if (!this.acceptsInput) return;
-        this._game.getMovingBrick().rotate();
+        if (this._game.getMovingBrick().rotate()) this._game.brickAdjusted();
     }
 
     rotateLeft() {
         if (!this.acceptsInput) return;
-        this._game.getMovingBrick().rotateLeft();
+        if (this._game.getMovingBrick().rotateLeft()) this._game.brickAdjusted();
     }
 
     right() {
         if (!this.acceptsInput) return;
-        this._game.getMovingBrick().moveright();
+        if (this._game.getMovingBrick().moveright()) this._game.brickAdjusted();
     }
 
     down() {
@@ -40,11 +44,13 @@ export class InputController {
         this._game.getMovingBrick().movedown();
     }
 
-    /** Moves down one row, but leaves it to the game tick to lock a landed brick. */
+    /** Moves down one row, but leaves it to the game to lock a landed brick. */
     softDown() {
         if (!this.acceptsInput) return;
         const brick = this._game.getMovingBrick();
-        if (brick.canMoveDown()) brick.movedown();
+        if (!brick.canMoveDown()) return;
+        brick.movedown();
+        this._game.restartFall();
     }
 
     hold() {

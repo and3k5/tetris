@@ -15,3 +15,20 @@ export function saveSetting(name: string, value: boolean) {
         // the setting then only lasts until the page is closed
     }
 }
+
+export function loadNumber(name: string, defaultValue: number) {
+    try {
+        const value = Number(localStorage.getItem(`tetris.${name}`) ?? defaultValue);
+        return Number.isFinite(value) ? value : defaultValue;
+    } catch {
+        return defaultValue;
+    }
+}
+
+export function saveNumber(name: string, value: number) {
+    try {
+        localStorage.setItem(`tetris.${name}`, String(value));
+    } catch {
+        // the number then only lasts until the page is closed
+    }
+}

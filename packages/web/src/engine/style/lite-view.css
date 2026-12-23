@@ -3,6 +3,7 @@ body.lite-view {
 }
 body.lite-view .tetris-logo,
 body.lite-view button.round,
+body.lite-view .side-keys,
 body.lite-view .pad {
     display: none !important;
 }

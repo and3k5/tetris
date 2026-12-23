@@ -16,16 +16,25 @@ npm run --workspace packages/web dev
 
 ## Controls
 
-| Action      | Keyboard   | Touch                      |
-| ----------- | ---------- | -------------------------- |
-| Move        | Left/Right | Drag sideways              |
-| Rotate      | Up         | Tap the left or right half |
-| Fall faster | Down       | Drag down slowly           |
-| Drop        | Space      | Flick down                 |
-| Hold        | Shift      | Tap the Hold box           |
-| Pause       | Escape     | Pause button               |
+| Action       | Keyboard    | Touch              |
+| ------------ | ----------- | ------------------ |
+| Move         | Left/Right  | Drag sideways      |
+| Rotate right | Up or X     | Tap the right half |
+| Rotate left  | Z           | Tap the left half  |
+| Fall faster  | Down        | Drag down slowly   |
+| Drop         | Space       | Flick down         |
+| Hold         | C or Shift  | Tap the Hold box   |
+| Pause        | P or Escape | Pause button       |
 
-On touch screens there are also buttons, which can be hidden from the pause screen.
+On touch screens there are also buttons, which can be hidden in the settings.
+
+## Rules
+
+- Every set of seven bricks has one of each, in random order.
+- Clearing 1, 2, 3 or 4 lines at once gives 100, 300, 500 or 800 points, multiplied by the level.
+- The level goes up, and the bricks fall faster, for every 10 lines.
+- A landed brick locks after half a second. Moving or rotating it starts that time again, up to 15
+  times.
 
 ## Preview server
 

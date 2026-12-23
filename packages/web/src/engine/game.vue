@@ -1,3 +1,28 @@
+<script setup lang="ts">
+const KEYS: [string[], string][] = [
+    [["←", "→"], "Move"],
+    [["↑", "X"], "Turn right"],
+    [["Z"], "Turn left"],
+    [["↓"], "Down"],
+    [["Space"], "Drop"],
+    [["C", "Shift"], "Hold"],
+    [["P", "Esc"], "Pause"],
+];
+const GESTURES = [
+    ["Drag sideways", "Move"],
+    ["Tap left or right side", "Turn"],
+    ["Drag down", "Down"],
+    ["Flick down", "Drop"],
+    ["Tap the Hold box", "Hold"],
+];
+const SETTINGS = [
+    ["sound", "Sound effects"],
+    ["music", "Music"],
+    ["vibration", "Vibration"],
+    ["buttons", "On-screen buttons"],
+];
+</script>
+
 <template>
     <div class="tetris-logo"></div>
     <button type="button" class="holding" data-target="holdButton" aria-label="Hold">
@@ -8,10 +33,13 @@
         <button type="button" class="round" data-target="pauseButton" aria-label="Pause">
             <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
         </button>
-        <p class="scorelbl">Score <span id="score" data-target="score">0</span></p>
+        <div class="numbers">
+            <p>Score <span id="score" data-target="score">0</span></p>
+            <p class="level">Level <span data-target="level">1</span></p>
+        </div>
         <button
             type="button"
-            class="round"
+            class="round mute"
             data-target="muteButton"
             aria-label="Mute"
             aria-pressed="false"
@@ -27,6 +55,14 @@
         <span>Next</span>
         <canvas id="next" data-target="nextCanvas"></canvas>
     </div>
+    <dl class="keys side-keys">
+        <div v-for="[keys, action] in KEYS" :key="action">
+            <dt>
+                <kbd v-for="key in keys" :key="key">{{ key }}</kbd>
+            </dt>
+            <dd>{{ action }}</dd>
+        </div>
+    </dl>
     <div class="stage" data-target="stage">
         <canvas id="game" data-target="gameCanvas"></canvas>
     </div>
@@ -53,11 +89,62 @@
             </button>
         </div>
     </div>
+    <div class="countdown" data-target="countdown" aria-hidden="true" hidden></div>
     <div class="overlay" data-target="overlay" role="dialog" aria-live="polite" hidden>
         <div class="tetris-logo"></div>
-        <h1 data-target="overlayTitle"></h1>
-        <p>Score <span data-target="overlayScore">0</span></p>
-        <button type="button" class="primary" data-target="overlayAction"></button>
-        <button type="button" class="secondary" data-target="padToggle"></button>
+
+        <div class="screen" data-screen="start" hidden>
+            <p class="best" data-target="startBest" hidden></p>
+            <button type="button" class="primary" data-action="play">Play</button>
+            <button type="button" class="secondary" data-action="settings">Settings</button>
+            <dl class="touch-help">
+                <div v-for="[gesture, action] in GESTURES" :key="action">
+                    <dt>{{ gesture }}</dt>
+                    <dd>{{ action }}</dd>
+                </div>
+            </dl>
+            <dl class="keys menu-keys">
+                <div v-for="[keys, action] in KEYS" :key="action">
+                    <dt>
+                        <kbd v-for="key in keys" :key="key">{{ key }}</kbd>
+                    </dt>
+                    <dd>{{ action }}</dd>
+                </div>
+            </dl>
+        </div>
+
+        <div class="screen" data-screen="paused" hidden>
+            <h1>Paused</h1>
+            <button type="button" class="primary" data-action="continue">Continue</button>
+            <button type="button" class="secondary" data-action="restart">Restart</button>
+            <button type="button" class="secondary" data-action="settings">Settings</button>
+        </div>
+
+        <div class="screen" data-screen="over" hidden>
+            <h1 data-target="overTitle">Game over</h1>
+            <p class="final-score" data-target="finalScore">0</p>
+            <p>
+                Lines <span data-target="finalLines">0</span> · Level
+                <span data-target="finalLevel">1</span>
+            </p>
+            <p class="best" data-target="overBest" hidden></p>
+            <button type="button" class="primary" data-action="play">Play again</button>
+        </div>
+
+        <div class="screen" data-screen="settings" hidden>
+            <h1>Settings</h1>
+            <button
+                v-for="[name, label] in SETTINGS"
+                :key="name"
+                type="button"
+                role="switch"
+                class="switch"
+                aria-checked="false"
+                :data-setting="name"
+            >
+                {{ label }}
+            </button>
+            <button type="button" class="secondary" data-action="back">Back</button>
+        </div>
     </div>
 </template>

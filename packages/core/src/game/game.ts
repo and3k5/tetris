@@ -9,6 +9,15 @@ import { NextBrick } from "./logic/next-brick";
 import { attachSimulator } from "./logic/simulation";
 import { Color } from "../utils/color";
 import { transmitter } from "../diagnostics/logging";
+import { getBrickColor } from "../brick/form/colors";
+
+const LINES_PER_LEVEL = 10;
+/** Points for the number of lines cleared at once, multiplied by the level */
+const LINE_SCORES = [0, 100, 300, 500, 800];
+/** How long a landed brick can still be moved */
+const LOCK_DELAY_MS = 500;
+/** How many times moving or rotating a landed brick starts the delay again */
+const MAX_LOCK_RESETS = 15;
 
 export class TetrisGame<TEngine extends EngineBase = EngineBase> {
     // [number] Bricks x count
@@ -29,8 +38,29 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
     // count of holding
     private _HOLDINGCOUNT = 0;
 
-    // next random brick pos
-    private _nextRandom;
+    // the next bricks, as positions in brickforms
+    private _upcoming: number[] = [];
+
+    // number of cleared lines
+    private _lines = 0;
+
+    // how long the filled lines stay before they are removed
+    clearDelay = 0;
+
+    // filled lines that are about to be removed
+    clearingRows: number[] = [];
+
+    private _clearTime = 0;
+
+    // time since the moving brick fell one row
+    private _fallTime = 0;
+
+    // time the moving brick has been on the ground
+    private _lockTime = 0;
+
+    private _lockResets = 0;
+
+    private _lowestY = -Infinity;
 
     private _currentSequence = -1;
 
@@ -72,7 +102,6 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
 
     private _score = 0;
     getColors: () => Color[];
-    checkLines: () => void;
     init: () => void;
     input: InputController;
 
@@ -112,7 +141,7 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         this._width = gameSetup.width;
         this._height = gameSetup.height;
         this._gameGuid = Math.round(Math.random() * 10000000000000000);
-        this._gridColor = new Color(0, 255, 0, 0.5);
+        this._gridColor = new Color(255, 255, 255, 0.09);
 
         if (extra != null) {
             if (Array.isArray(extra.bricks)) {
@@ -129,88 +158,14 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         }
 
         this.brickforms = gameSetup.brickforms;
-        const colors = [
-            new Color(255, 0, 0, 1),
-            new Color(0, 255, 0, 1),
-            new Color(0, 0, 255, 1),
-            new Color(255, 255, 0, 1),
-            new Color(0, 255, 255, 1),
-            new Color(255, 0, 255, 1),
-            new Color(0, 128, 128, 1),
-        ];
+        const colors = this.brickforms.map(getBrickColor);
         this.setNextRandom();
-
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
-        const game = this;
 
         this.getColors = () => colors;
 
-        function clearLine(this: TetrisGame, l) {
-            if (this._RUNNING) {
-                this.score++;
-                this.runEvent("fx", null, "sound", "gamerow");
-                const bricks = game.bricks;
-                ((line) => {
-                    const rtn = [];
-                    let times = 0;
-                    for (times = 0; times <= this.width; times++) {
-                        for (const i in bricks) {
-                            for (const i1 in bricks[i].blocks) {
-                                for (const i2 in bricks[i].blocks[i1]) {
-                                    if (bricks[i].blocks[i1][i2] === true) {
-                                        const cond1 = line == bricks[i].y + parseInt(i1);
-                                        const cond2 = bricks[i].moving == false;
-                                        if (cond1 && cond2) {
-                                            bricks.splice(parseInt(i), 1);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    return rtn;
-                })(l);
-                ((line) => {
-                    const rtn = [];
-                    for (const i in bricks) {
-                        for (const i1 in bricks[i].blocks) {
-                            for (const i2 in bricks[i].blocks[i1]) {
-                                if (bricks[i].blocks[i1][i2] === true) {
-                                    const cond1 = line > bricks[i].y + parseInt(i1);
-                                    const cond2 = bricks[i].moving == false;
-                                    if (cond1 && cond2) {
-                                        bricks[i].y++;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    return rtn;
-                })(l);
-            }
-        }
-        this.checkLines = () => {
-            //check for full lines
-            if (this._RUNNING) {
-                let cx;
-                for (let i = this.height; i > 1; i--) {
-                    let cnt = 0;
-                    for (cx = 0; cx <= this.width - 1; cx++) {
-                        if (this.checkXY(cx, i)) {
-                            cnt++;
-                        }
-                    }
-                    if (cnt == this.width) {
-                        clearLine.call(this, i++);
-                    }
-                }
-                this.PENDINGUPDATE = true;
-            }
-        };
-
         this.init = function (this: TetrisGame) {
             this._RUNNING = true;
+            this._lines = 0;
             this.score = 0;
             this.HOLDINGCOUNT = 0;
 
@@ -328,8 +283,113 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         return result;
     }
 
+    get lines() {
+        return this._lines;
+    }
+
+    get level() {
+        return 1 + Math.floor(this._lines / LINES_PER_LEVEL);
+    }
+
+    /** Milliseconds for each row that a brick falls */
     get movingSpeed() {
-        return 1000;
+        return Math.max(60, 1000 * Math.pow(0.85, this.level - 1));
+    }
+
+    /** Lets time pass: the brick falls, landed bricks lock and filled lines disappear. */
+    update(elapsed: number) {
+        if (!this._RUNNING || this.paused) return;
+
+        if (this.clearingRows.length > 0) {
+            this._clearTime += elapsed;
+            this.PENDINGUPDATE = true;
+            if (this._clearTime >= this.clearDelay) this.finishClearing();
+            return;
+        }
+
+        const brick = this.getMovingBrick();
+        if (brick == null) return;
+
+        if (brick.canMoveDown()) {
+            this._fallTime += elapsed;
+            while (this._fallTime >= this.movingSpeed && brick.canMoveDown()) {
+                this._fallTime -= this.movingSpeed;
+                brick.movedown();
+                this.runEvent("tick", null);
+            }
+        } else {
+            this._fallTime = 0;
+            // every new row it reaches gives the full time again
+            if (brick.y > this._lowestY) {
+                this._lowestY = brick.y;
+                this._lockTime = 0;
+                this._lockResets = 0;
+            }
+            this._lockTime += elapsed;
+            if (this._lockTime >= LOCK_DELAY_MS) brick.lock();
+        }
+    }
+
+    /** The moving brick was moved or rotated by the player */
+    brickAdjusted() {
+        if (this._lockTime === 0 || this._lockResets >= MAX_LOCK_RESETS) return;
+        this._lockResets++;
+        this._lockTime = 0;
+    }
+
+    /** The brick was just moved down, so it takes a full step before it falls again */
+    restartFall() {
+        this._fallTime = 0;
+    }
+
+    private resetTiming() {
+        this._fallTime = 0;
+        this._lockTime = 0;
+        this._lockResets = 0;
+        this._lowestY = -Infinity;
+    }
+
+    /** How far the removal of filled lines has come, from 0 to 1 */
+    get clearProgress() {
+        return this.clearDelay > 0 ? Math.min(1, this._clearTime / this.clearDelay) : 1;
+    }
+
+    private getFullRows() {
+        const counts = new Array(this.height).fill(0);
+        for (const brick of this.bricks) {
+            if (brick.moving !== false) continue;
+            for (const { y } of brick.getAbsoluteBlocks()) if (y in counts) counts[y]++;
+        }
+        return counts.flatMap((count, y) => (count >= this.width ? [y] : []));
+    }
+
+    /** Goes on after a brick has locked */
+    brickLocked() {
+        this.HOLDINGCOUNT = 0;
+        const rows = this.getFullRows();
+        if (rows.length === 0) {
+            this.addNewBrick();
+            return;
+        }
+
+        const points = LINE_SCORES[Math.min(rows.length, LINE_SCORES.length - 1)] * this.level;
+        this._lines += rows.length;
+        this.score += points;
+        this.runEvent("fx", null, "sound", rows.length >= 4 ? "gamefourrows" : "gamerow");
+
+        this.clearingRows = rows;
+        this._clearTime = 0;
+        this.PENDINGUPDATE = true;
+        if (this.clearDelay <= 0) this.finishClearing();
+    }
+
+    private finishClearing() {
+        const rows = this.clearingRows;
+        this.clearingRows = [];
+        this._bricks = this._bricks.filter((brick) => !rows.includes(brick.y));
+        for (const brick of this._bricks) brick.y += rows.filter((row) => row > brick.y).length;
+        this.addNewBrick();
+        this.PENDINGUPDATE = true;
     }
 
     get canUseHolding() {
@@ -355,7 +415,6 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         brick.index = rnd;
 
         brick.moving = true;
-        brick.resetPosition();
 
         this.logEvent({ name: "newBrick", blocks: brick.blocks });
 
@@ -367,7 +426,18 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
             this.bricks[pos] = brick;
         }
 
+        if (!this.placeBrick(brick)) return;
+
         this._eventController.trigger("current-brick-change", null);
+    }
+
+    /** Puts the brick at the top. Without room for it the game is lost. */
+    private placeBrick(brick: Brick) {
+        this.resetTiming();
+        const placed = brick.resetPosition();
+        this.PENDINGUPDATE = true;
+        if (!placed) this.loseView();
+        return placed;
     }
 
     logEvent(logObj) {
@@ -389,16 +459,18 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
 
     holdingShift() {
         if (this.canUseHolding) {
-            if (this._HOLDING == null) {
-                this._HOLDING = this.getMovingBrick();
-                this.addNewBrick(this.getMovingBrick().findMe());
-                this.HOLDINGCOUNT++;
+            const held = this._HOLDING;
+            const brick = this.getMovingBrick();
+            const index = brick.findMe();
+            brick.resetRotation();
+            this._HOLDING = brick;
+            this.HOLDINGCOUNT++;
+            this.runEvent("fx", null, "sound", "gamehold");
+            if (held == null) {
+                this.addNewBrick(index);
             } else {
-                const HOLDING2 = this._HOLDING;
-                this._HOLDING = this.getMovingBrick();
-                HOLDING2.resetPosition();
-                this.bricks[this.getMovingBrick().findMe()] = HOLDING2;
-                this.HOLDINGCOUNT++;
+                this.bricks[index] = held;
+                this.placeBrick(held);
             }
             this.PENDINGUPDATE = true;
         }
@@ -472,21 +544,30 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         this._PENDINGUPDATE = v;
     }
 
+    /** The next bricks, as positions in brickforms, with the first one first */
+    get upcoming(): readonly number[] {
+        return this._upcoming;
+    }
+
     get nextRandom() {
-        return this._nextRandom;
+        return this._upcoming[0];
     }
 
     set nextRandom(v) {
-        this._nextRandom = v;
+        this._upcoming[0] = v;
     }
 
     setNextRandom() {
-        if (Array.isArray(this.setup.sequence)) {
-            this._currentSequence = (this._currentSequence + 1) % this.setup.sequence.length;
-            this.nextRandom = this.setup.sequence[this._currentSequence];
-        } else {
-            this.nextRandom = this._nextRandomGenerator.nextBrick(this);
-        }
+        this._upcoming.shift();
+        const count = this._nextRandomGenerator.lookAhead ?? 1;
+        while (this._upcoming.length < count) this._upcoming.push(this.chooseNextBrick());
+    }
+
+    private chooseNextBrick(): number {
+        const { sequence } = this.setup;
+        if (!Array.isArray(sequence)) return this._nextRandomGenerator.nextBrick(this);
+        this._currentSequence = (this._currentSequence + 1) % sequence.length;
+        return sequence[this._currentSequence];
     }
 
     get running() {
@@ -572,8 +653,10 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
 
     restart() {
         this._bricks = [];
+        this.clearingRows = [];
         this._HOLDING = null;
         this.HOLDINGCOUNT = 0;
+        this._lines = 0;
         this.score = 0;
         this.paused = false;
         this._RUNNING = true;

@@ -70,7 +70,7 @@ canvas {
 
 canvas#game {
     flex: none;
-    background: linear-gradient(rgb(100, 100, 100), rgb(80, 80, 80));
+    background: #17171c;
     border-radius: 5px;
 }
 
@@ -78,6 +78,11 @@ canvas#holding,
 canvas#next {
     width: var(--preview);
     height: var(--preview);
+}
+
+/* room for two smaller bricks beside the first one */
+canvas#next {
+    width: calc(var(--preview) * 1.6);
 }
 
 button {
@@ -108,9 +113,9 @@ button svg {
 
 .holding,
 .next {
-    background: linear-gradient(#1e1e1e, #3c3c3c);
+    background: #17171c;
     border-radius: 12px;
-    padding: 6px 12px 8px;
+    padding: 6px 8px;
     font-size: 13px;
 }
 
@@ -132,17 +137,38 @@ button svg {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(4px, 4vw, 20px);
+    gap: clamp(4px, 3vw, 20px);
 }
 
-p.scorelbl {
-    font-size: 13px;
+.numbers {
     min-width: 40px;
+    font-size: 13px;
 }
 
-.scorelbl span {
+.numbers p {
+    white-space: nowrap;
+}
+
+.numbers span {
     display: block;
-    font-size: 24px;
+    font-size: 22px;
+    line-height: 1.15;
+}
+
+.numbers .level span {
+    display: inline;
+    font-size: inherit;
+}
+
+/* sound is also in the settings */
+@media (max-width: 359px) {
+    button.mute {
+        display: none;
+    }
+
+    .numbers span {
+        font-size: 17px;
+    }
 }
 
 button.round {
@@ -193,8 +219,48 @@ body.touch:not(.no-pad) .pad {
     background: rgba(255, 255, 255, 0.35);
 }
 
-body:not(.touch) button.secondary {
+body:not(.touch) [data-setting="buttons"],
+body:not(.touch) [data-setting="vibration"],
+body:not(.touch) .touch-help,
+body.touch .keys,
+.side-keys {
     display: none;
+}
+
+/* Which key does what */
+.keys {
+    font-size: 13px;
+    font-weight: normal;
+    text-align: left;
+}
+
+.keys div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 27px;
+}
+
+.keys dt {
+    display: flex;
+    gap: 3px;
+}
+
+kbd {
+    min-width: 22px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #f3f1f5;
+    box-shadow: 0 2px 0 #a7a3ad;
+    color: #19181b;
+    font: bold 12px / 1.3 sans-serif;
+    text-align: center;
+}
+
+.menu-keys {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 24px;
 }
 
 div#container > .tetris-logo {
@@ -218,7 +284,7 @@ div#container > .tetris-logo {
 
         grid-template:
             "holding stage next" auto
-            ". stage info" minmax(0, 1fr)
+            "keys stage info" minmax(0, 1fr)
             "move stage turn" auto / minmax(0, 1fr) auto minmax(0, 1fr);
         column-gap: 16px;
     }
@@ -231,10 +297,26 @@ div#container > .tetris-logo {
 
     .holding {
         justify-self: end;
+        align-self: start;
     }
 
     .next {
         justify-self: start;
+    }
+
+    body:not(.touch) canvas#next {
+        width: var(--preview);
+        height: calc(var(--preview) * 2.2);
+    }
+
+    body:not(.touch) .side-keys {
+        display: block;
+        /* in the same rows as the hold box, right below it */
+        grid-row: holding-start / keys-end;
+        grid-column: keys;
+        justify-self: end;
+        align-self: start;
+        margin-top: calc(var(--preview) + 56px);
     }
 
     body.touch .holding {
@@ -273,7 +355,7 @@ div#container > .tetris-logo {
         grid-template:
             "logo logo logo" auto
             "holding stage next" auto
-            ". stage info" minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+            "keys stage info" minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
         padding-top: 24px;
         padding-bottom: 24px;
         row-gap: 16px;
@@ -289,7 +371,20 @@ div#container > .tetris-logo {
     }
 }
 
-/* Paused and game over */
+/* Counting down before the game goes on */
+.countdown {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    font-size: clamp(90px, 30vmin, 200px);
+    color: #ffd21f;
+    text-shadow: 0 0 24px #000;
+    pointer-events: none;
+}
+
+/* Start, paused, game over and settings */
 .overlay {
     position: fixed;
     inset: 0;
@@ -297,21 +392,43 @@ div#container > .tetris-logo {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: clamp(6px, 2.5vh, 16px);
-    background: rgba(0, 0, 0, 0.75);
+    justify-content: safe center;
+    gap: clamp(6px, 2.5vh, 18px);
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px))
+        calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+    background: rgba(0, 0, 0, 0.8);
 }
 
 .overlay .tetris-logo {
+    flex: none;
     margin: 0;
     height: min(73px, 18vh);
 }
 
+.screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(6px, 2vh, 14px);
+}
+
 .overlay h1 {
     font-size: 30px;
+    line-height: 1.1;
+}
+
+.best {
+    color: #ffd21f;
+    font-size: 18px;
+}
+
+.final-score {
+    font-size: 44px;
+    line-height: 1;
 }
 
 .overlay button {
+    min-width: 200px;
     min-height: 44px;
     padding: 0 28px;
     border-radius: 14px;
@@ -326,7 +443,98 @@ div#container > .tetris-logo {
 }
 
 .overlay button.secondary {
-    background: rgba(255, 255, 255, 0.14);
+    background: #46434d;
+}
+
+.overlay button.switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 270px;
+    padding: 0 16px;
+    background: #2b2930;
+}
+
+.switch::after {
+    content: "Off";
+    min-width: 48px;
+    padding: 3px 0;
+    border-radius: 8px;
+    background: #55515c;
+    font-size: 14px;
+}
+
+.switch[aria-checked="true"]::after {
+    content: "On";
+    background: #15803d;
+}
+
+.touch-help {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+    font-size: 15px;
+    text-align: left;
+}
+
+.touch-help div {
+    display: grid;
+    grid-template-columns: 170px auto;
+    gap: 12px;
+}
+
+.touch-help dt {
+    font-weight: normal;
+}
+
+/* Low screens: buttons on the left and the help on the right */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+    .overlay .tetris-logo {
+        height: min(50px, 14vh);
+    }
+
+    .screen {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: repeat(4, auto);
+        align-items: center;
+        justify-items: center;
+        gap: 6px 28px;
+    }
+
+    .screen h1,
+    .screen p {
+        grid-column: 1;
+    }
+
+    .screen .touch-help,
+    .screen .menu-keys {
+        grid-column: 2;
+        grid-row: 1 / -1;
+        font-size: 13px;
+    }
+
+    [data-screen="settings"] {
+        grid-auto-flow: row;
+        grid-template: auto / auto auto;
+        gap: 8px;
+    }
+
+    [data-screen="settings"] h1,
+    [data-screen="settings"] .secondary {
+        grid-column: 1 / -1;
+    }
+
+    .overlay button.switch {
+        width: min(270px, 44vw);
+    }
+}
+
+@media (max-height: 300px) {
+    .overlay .tetris-logo {
+        display: none;
+    }
 }
 
 @keyframes ignore-taps {

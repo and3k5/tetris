@@ -3,6 +3,8 @@ import { init } from "@tetris/core/game/init";
 import { INIT_TYPES } from "@tetris/core/extensions/addon";
 import { executeTick } from "@tetris/core/game/game-controller";
 
+const LINE_FLASH_MS = 260;
+
 let graphicEngine: WebGraphicEngine | undefined = undefined;
 let tetrisgame: ReturnType<typeof init> | undefined = undefined;
 
@@ -17,6 +19,10 @@ addEventListener("message", (event) => {
             nextOffscreenCanvas,
         });
         tetrisgame = init(options, graphicEngine);
+        // waits for the start screen
+        tetrisgame.paused = event.data.paused;
+        if (options.simulate == null && options.clickTick !== true)
+            tetrisgame.clearDelay = LINE_FLASH_MS;
 
         tetrisgame.addEvent("restart", () => {
             postMessage({ type: "restart" });
@@ -46,7 +52,7 @@ addEventListener("message", (event) => {
 
         postMessage({ type: "inited" });
     } else if (type === "resize") {
-        graphicEngine?.resize(event.data.brickSize, event.data.previewBrickSize);
+        graphicEngine?.resize(event.data.sizes);
     } else if (type === "pause") {
         if (tetrisgame) tetrisgame.paused = event.data.paused;
     } else if (type === "play-again") {
@@ -61,9 +67,6 @@ addEventListener("message", (event) => {
                 break;
             case "right":
                 game.input.right();
-                break;
-            case "down":
-                game.input.down();
                 break;
             case "softDown":
                 game.input.softDown();

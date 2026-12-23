@@ -1,5 +1,7 @@
 import generators from "./generators";
 
+const MUSIC_VOLUME = 0.5;
+
 export class SoundController {
     activated = true;
     ready = false;
@@ -8,6 +10,7 @@ export class SoundController {
     failed = false;
     private _audioBuffers = [];
     private _initialized = false;
+    private _music: AudioBufferSourceNode | null = null;
     constructor() {}
 
     init() {
@@ -17,7 +20,6 @@ export class SoundController {
         try {
             this._context = new AudioContext();
             for (const generator of generators) {
-                console.log(generator);
                 this._audioBuffers[generator.name] = generator.buffer(this._context);
             }
             this.ready = true;
@@ -37,6 +39,25 @@ export class SoundController {
     unlock() {
         if (this._context == null || this._context.state === "running") return;
         this._context.resume().catch((e) => console.debug("could not resume sound", e));
+    }
+
+    /** Plays the sound over and over, until stopMusic is called */
+    startMusic(id: string) {
+        if (this._music != null || !(this._context instanceof AudioContext)) return;
+        const gain = this._context.createGain();
+        gain.gain.value = MUSIC_VOLUME;
+        gain.connect(this._context.destination);
+        this._music = this._context.createBufferSource();
+        this._music.buffer = this._audioBuffers[id];
+        this._music.loop = true;
+        this._music.connect(gain);
+        this._music.start(0);
+    }
+
+    stopMusic() {
+        this._music?.stop();
+        this._music?.disconnect();
+        this._music = null;
     }
 
     get allSoundKeys() {

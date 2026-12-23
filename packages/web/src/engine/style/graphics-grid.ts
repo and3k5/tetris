@@ -50,7 +50,7 @@ function createGrid(color, gridWidth, gridHeight, countX, countY) {
     // canvas.height = gridHeight * countY;
     const ctx = canvas.getContext("2d");
     ctx.strokeStyle = color.toRGBAString();
-    ctx.lineWidth = Math.max(1, Math.round(gridWidth / 15));
+    ctx.lineWidth = Math.max(1, Math.round(gridWidth / 30));
 
     for (let x = 0; x <= countX; x++) {
         ctx.beginPath();
