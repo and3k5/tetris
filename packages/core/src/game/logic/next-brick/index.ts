@@ -45,12 +45,11 @@ export class EasyNextBrick extends NextBrick {
         for (let i = 0; i < game.brickforms.length; i++) {
             if (latestBrick != null && i == latestBrick.index) continue;
             const move = this.getPossibleMovesForType(game, i)[0];
-            movements.push({ i, move });
+            if (move != null) movements.push({ ...move, index: i });
         }
-        const best = sortMovements(movements)[0];
+        if (movements.length === 0) return this._fallback.nextBrick(game);
 
-        //console.log(best.move.brick.game.nextBrick);
-        return best.move.brick.index;
+        return sortMovements(movements)[0].index;
     }
 
     getPossibleMovesForType(game, index) {

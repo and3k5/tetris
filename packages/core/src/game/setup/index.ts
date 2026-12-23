@@ -70,6 +70,10 @@ export class TetrisSetup implements ITetrisSetup {
         return this._nextBrick;
     }
 
+    set nextBrick(v) {
+        this._nextBrick = v;
+    }
+
     get brickforms() {
         return this._brickforms;
     }
