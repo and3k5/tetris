@@ -41,6 +41,7 @@ they can be shared as a link:
 | `setup=shit`  | Only zigzags                                                         |
 | `next=ez`     | You get the brick that fits best                                     |
 | `simulate=1`  | The computer plays                                                   |
+| `simulate=2`  | The computer plays fast                                              |
 | `clickTick=1` | Bricks only fall when you click the board                            |
 | `view=lite`   | Only the board, hold and next, e.g. to show the game in another page |
 

@@ -89,9 +89,3 @@ addEventListener("message", (event) => {
         }
     }
 });
-
-// if (options.debug === "1") {
-//     import("./engine/debug").then((mod) =>
-//         mod.initDebug(container.parentElement, container.el, tetrisgame),
-//     );
-// }

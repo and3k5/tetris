@@ -16,5 +16,6 @@ describe("game modes", () => {
             describeModes(getModes(new URL(`https://example.com/${query}`)));
         expect(describe("")).toBe("");
         expect(describe("?setup=ez&simulate=1")).toBe("Only squares · Auto play");
+        expect(describe("?simulate=2&next=ez")).toBe("Fast auto play · Helpful bricks");
     });
 });

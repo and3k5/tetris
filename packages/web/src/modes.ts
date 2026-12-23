@@ -1,26 +1,41 @@
 import type { Options } from "@tetris/core/game/init";
 
-/** The sets of bricks, by the name they have in the address of the page */
-export const BRICK_SETS: [name: string, label: string][] = [
-    ["", "All seven"],
-    ["ez", "Only squares"],
-    ["ez2", "Only L, J and long"],
-    ["long", "Only long ones"],
-    ["shit", "Only zigzags"],
+/** Modes with more than two choices, by the names they have in the address of the page */
+export const MODE_CHOICES: [name: string, label: string, choices: [string, string][]][] = [
+    [
+        "setup",
+        "Bricks",
+        [
+            ["", "All seven"],
+            ["ez", "Only squares"],
+            ["ez2", "Only L, J and long"],
+            ["long", "Only long ones"],
+            ["shit", "Only zigzags"],
+        ],
+    ],
+    [
+        "simulate",
+        "Auto play",
+        [
+            ["", "Off"],
+            ["1", "Auto play"],
+            ["2", "Fast auto play"],
+        ],
+    ],
 ];
 
 /** Modes that are on or off: parameter, value when on, label and explanation */
 export const MODE_SWITCHES: [name: string, value: string, label: string, help: string][] = [
     ["next", "ez", "Helpful bricks", "You get the brick that fits best"],
-    ["simulate", "1", "Auto play", "The computer plays"],
     ["clickTick", "1", "Step by step", "Bricks only fall when you click the board"],
 ];
 
 export type Modes = Record<string, string>;
 
 export function getModes(url: URL): Modes {
-    const modes = { setup: url.searchParams.get("setup") ?? "" };
-    for (const [name] of MODE_SWITCHES) modes[name] = url.searchParams.get(name) ?? "";
+    const modes: Modes = {};
+    for (const [name] of [...MODE_CHOICES, ...MODE_SWITCHES])
+        modes[name] = url.searchParams.get(name) ?? "";
     return modes;
 }
 
@@ -36,9 +51,13 @@ export function withModes(url: URL, modes: Modes) {
 
 /** The modes that differ from the normal game, for the start screen */
 export function describeModes(modes: Modes) {
-    const bricks = BRICK_SETS.find(([name]) => name !== "" && name === modes.setup);
+    const choices = MODE_CHOICES.flatMap(([name, , options]) =>
+        options.filter(([value]) => value !== "" && value === modes[name]),
+    );
     const switches = MODE_SWITCHES.filter(([name, value]) => modes[name] === value);
-    return [...(bricks ? [bricks[1]] : []), ...switches.map(([, , label]) => label)].join(" · ");
+    return [...choices.map(([, label]) => label), ...switches.map(([, , label]) => label)].join(
+        " · ",
+    );
 }
 
 /** The best score only counts for the normal game: the others are easier, or much harder */

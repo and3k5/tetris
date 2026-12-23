@@ -14,6 +14,21 @@ describe("init", () => {
         vi.useRealTimers();
     });
 
+    it("plays faster with simulate=2", () => {
+        const [normal, fast] = [true, "2"].map((simulate) => {
+            const options = new Options();
+            options.simulate = simulate;
+            const game = init(options, new TestEngine());
+            let bricks = 0;
+            game.addEvent("current-brick-change", () => bricks++);
+            vi.advanceTimersByTime(3000);
+            vi.clearAllTimers();
+            return bricks;
+        });
+        expect(normal).toBeGreaterThan(0);
+        expect(fast).toBeGreaterThan(3 * normal);
+    });
+
     for (const setup of [null, "ez", "ez2", "long", "shit"]) {
         it(`can play with next=ez and setup=${setup}`, () => {
             const options = new Options();

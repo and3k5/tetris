@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BRICK_SETS, MODE_SWITCHES } from "../modes";
+import { MODE_CHOICES, MODE_SWITCHES } from "../modes";
 
 const KEYS: [string[], string][] = [
     [["←", "→"], "Move"],
@@ -154,10 +154,10 @@ const SETTINGS = [
 
         <div class="screen" data-screen="modes" hidden>
             <h1>Game modes</h1>
-            <label class="switch">
-                Bricks
-                <select data-target="brickSet">
-                    <option v-for="[name, label] in BRICK_SETS" :key="name" :value="name">
+            <label v-for="[name, title, choices] in MODE_CHOICES" :key="name" class="switch">
+                {{ title }}
+                <select :data-choice="name">
+                    <option v-for="[value, label] in choices" :key="value" :value="value">
                         {{ label }}
                     </option>
                 </select>

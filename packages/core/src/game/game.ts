@@ -8,7 +8,6 @@ import { Blocks, Brick } from "../brick/brick";
 import { NextBrick } from "./logic/next-brick";
 import { attachSimulator } from "./logic/simulation";
 import { Color } from "../utils/color";
-import { transmitter } from "../diagnostics/logging";
 import { getBrickColor } from "../brick/form/colors";
 
 const LINES_PER_LEVEL = 10;
@@ -88,14 +87,6 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
     // stops ticks and input without ending the game
     paused = false;
 
-    private _socket = null;
-
-    socket = null;
-
-    private _gameGuid;
-
-    private _logEntries = [];
-
     private _graphicEngine: TEngine;
 
     private _nextRandomGenerator;
@@ -134,13 +125,9 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         if (this._graphicEngine != null) {
             this._graphicEngine.setGame(this);
         }
-        if (gameSetup.logger === true) {
-            this.addLogEntry({ name: "gameInit" });
-        }
 
         this._width = gameSetup.width;
         this._height = gameSetup.height;
-        this._gameGuid = Math.round(Math.random() * 10000000000000000);
         this._gridColor = new Color(255, 255, 255, 0.09);
 
         if (extra != null) {
@@ -176,21 +163,6 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
             this.addNewBrick();
 
             gameController.gameControlDown(this);
-
-            if (this.setup.logger === true) {
-                const socket = transmitter();
-                setInterval(() => {
-                    if (this._socket != null && this._socket.readyState === this._socket.OPEN) {
-                        let items;
-                        while ((items = this._logEntries.splice(0, 1)).length > 0)
-                            for (const item of items) this._socket.send(JSON.stringify(item));
-                    }
-                });
-                this._socket = socket;
-                if (global.development === true) {
-                    this.socket = socket;
-                }
-            }
 
             if (this._graphicEngine != null) {
                 this._graphicEngine.initializeInput();
@@ -416,8 +388,6 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
 
         brick.moving = true;
 
-        this.logEvent({ name: "newBrick", blocks: brick.blocks });
-
         this.setNextRandom();
 
         if (pos === -1) {
@@ -438,23 +408,6 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
         this.PENDINGUPDATE = true;
         if (!placed) this.loseView();
         return placed;
-    }
-
-    logEvent(logObj) {
-        if (this.setup.logger === true) {
-            const gameGuid = this._gameGuid;
-            const time = new Date().getTime();
-            const obj = {
-                action: "log",
-                time,
-                data: Object.assign({ gameGuid }, logObj),
-            };
-            this.addLogEntry(obj);
-        }
-    }
-
-    addLogEntry(entry) {
-        this._logEntries.push(entry);
     }
 
     holdingShift() {

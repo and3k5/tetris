@@ -12,7 +12,7 @@ import { Keyboard } from "./input/keyboard";
 import { attachPressButton } from "./input/press-button";
 import { attachTouchSurface, preventBrowserGestures } from "./input/touch-surface";
 import { BoardLayout } from "./layout";
-import { describeModes, getModes, isNormalGame, withModes } from "./modes";
+import { describeModes, getModes, isNormalGame, Modes, withModes } from "./modes";
 import { loadNumber, loadSetting, saveNumber, saveSetting } from "./settings";
 
 const container = document.querySelector<HTMLDivElement>("#container");
@@ -222,13 +222,15 @@ function continueGame() {
 
 const PLAY_AFTER_RELOAD = "tetris.play";
 const currentModes = getModes(url);
-const brickSet = target<HTMLSelectElement>("brickSet");
+const modeChoices = container.querySelectorAll<HTMLSelectElement>("[data-choice]");
 const modeSwitches = container.querySelectorAll<HTMLElement>("[data-mode]");
 
 function showModes() {
-    brickSet.value = currentModes.setup;
-    // a name that is not known
-    if (brickSet.selectedIndex < 0) brickSet.value = "";
+    for (const select of modeChoices) {
+        select.value = currentModes[select.dataset.choice];
+        // a name that is not known
+        if (select.selectedIndex < 0) select.value = "";
+    }
     for (const button of modeSwitches) {
         const on = currentModes[button.dataset.mode] === button.dataset.value;
         button.setAttribute("aria-checked", String(on));
@@ -245,7 +247,8 @@ for (const button of modeSwitches) {
 
 /** The modes are part of the address, so a game can be shared or added to the home screen */
 function startModes() {
-    const modes = { setup: brickSet.value };
+    const modes: Modes = {};
+    for (const select of modeChoices) modes[select.dataset.choice] = select.value;
     for (const button of modeSwitches) {
         const on = button.getAttribute("aria-checked") === "true";
         modes[button.dataset.mode] = on ? button.dataset.value : "";

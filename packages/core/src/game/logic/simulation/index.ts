@@ -80,12 +80,14 @@ export function getPossibleMoves(game: TetrisGame, setupChanges?: unknown) {
     return positions;
 }
 
+/** Time between two actions, e.g. moving one column */
+const STEP_MS = 100;
+const FAST_STEP_MS = 15;
+
 class SimulatorRunner {
     private _movements = [];
     private _game;
     private _cancelled = false;
-    private _mode = "assist";
-    private _simulation = [];
     private _starttime = 0;
     private _eventController = new EventController(this);
     constructor() {}
@@ -128,22 +130,12 @@ class SimulatorRunner {
     }
 
     getTimeout() {
-        return 100;
-    }
-
-    setMode(mode) {
-        this._mode = mode;
-    }
-
-    setSimulation(simulation) {
-        this._simulation = JSON.parse(JSON.stringify(simulation));
+        return this._game.setup.simulateMode === "fast" ? FAST_STEP_MS : STEP_MS;
     }
 
     tick() {
         if (this._game.running !== true || this._game.paused) return;
-        if (this._mode === "assist") this.assistTick();
-        else if (this._mode === "playback") this.playbackTick();
-        else throw new Error("Mode is not supported: " + this._mode);
+        this.assistTick();
     }
 
     getNewMove() {
@@ -178,10 +170,6 @@ class SimulatorRunner {
         }
     }
 
-    playbackTick() {
-        throw new Error("Not implemented");
-    }
-
     get movements() {
         return this._movements;
     }
@@ -190,10 +178,6 @@ class SimulatorRunner {
 export function attachSimulator(game, start = true) {
     const ticker = new SimulatorRunner();
     ticker.attach(game);
-    if (Array.isArray(game.setup.simulation)) {
-        ticker.setMode("playback");
-        ticker.setSimulation(game.setup.simulation);
-    }
     if (start === true) ticker.start();
     return ticker;
 }
