@@ -30,10 +30,6 @@ addEventListener("message", (event) => {
             postMessage({ type: "new-brick" });
         });
 
-        tetrisgame.addEvent("setView", (name) => {
-            postMessage({ type: "setView", name });
-        });
-
         if (options.sound !== "off") {
             postMessage({ type: "init-fx" });
             tetrisgame.registerAddon(

@@ -5,6 +5,9 @@ export class NextBrick {
     constructor() {}
 
     nextBrick(game) {
+        // there is no other brick to change to
+        if (game.brickforms.length === 1) return 0;
+
         const previousRandom = game.nextRandom;
         let nextRandom = previousRandom;
 
@@ -35,6 +38,8 @@ export class EasyNextBrick extends NextBrick {
     }
 
     nextBrick(game) {
+        if (game.brickforms.length === 1) return 0;
+
         const latestBrick = game.bricks.concat().sort((a, b) => b.id - a.id)[0];
         const movements = [];
         for (let i = 0; i < game.brickforms.length; i++) {

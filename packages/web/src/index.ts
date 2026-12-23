@@ -44,6 +44,7 @@ const worker = new Worker(new URL("./web-worker.ts", import.meta.url), {
 export const options = new Options();
 const url = new URL(location.href);
 initOptionsFromUrl(url);
+if (options.view === "lite") document.body.classList.add("lite-view");
 
 const sndCtrl = new SoundController();
 
@@ -266,9 +267,5 @@ worker.addEventListener("message", (event) => {
         setState("over");
     } else if (type === "restart") {
         window.location.reload();
-    } else if (type === "setView") {
-        const name = event.data.name;
-        console.log("set view", name);
-        if (name === "lite") window.document.body.classList.add("lite-view");
     }
 });

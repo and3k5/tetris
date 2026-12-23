@@ -123,10 +123,6 @@ export function init(options: Options, engine: EngineBase) {
 
     const tetrisgame = new TetrisGame(setup, null, engine);
 
-    if (options.view === "lite") {
-        tetrisgame.runEvent("setView", null, "lite");
-    }
-
     tetrisgame.init();
 
     return tetrisgame;
