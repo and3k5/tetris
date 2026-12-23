@@ -1,6 +1,8 @@
 import generators from "./generators";
 
 const MUSIC_VOLUME = 0.5;
+const MUSIC_FADE_IN_S = 1.5;
+const MUSIC_FADE_OUT_S = 0.5;
 
 export class SoundController {
     activated = true;
@@ -11,6 +13,7 @@ export class SoundController {
     private _audioBuffers = [];
     private _initialized = false;
     private _music: AudioBufferSourceNode | null = null;
+    private _musicGain: GainNode | null = null;
     constructor() {}
 
     init() {
@@ -45,18 +48,27 @@ export class SoundController {
     startMusic(id: string) {
         if (this._music != null || !(this._context instanceof AudioContext)) return;
         const gain = this._context.createGain();
-        gain.gain.value = MUSIC_VOLUME;
+        const now = this._context.currentTime;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(MUSIC_VOLUME, now + MUSIC_FADE_IN_S);
         gain.connect(this._context.destination);
         this._music = this._context.createBufferSource();
         this._music.buffer = this._audioBuffers[id];
         this._music.loop = true;
         this._music.connect(gain);
         this._music.start(0);
+        this._musicGain = gain;
     }
 
     stopMusic() {
-        this._music?.stop();
-        this._music?.disconnect();
+        if (this._music == null) return;
+        const end = this._context.currentTime + MUSIC_FADE_OUT_S;
+        const { gain } = this._musicGain;
+        // the volume it has now, as it may still be fading in
+        gain.setValueAtTime(gain.value, this._context.currentTime);
+        gain.cancelScheduledValues(this._context.currentTime + 0.001);
+        gain.linearRampToValueAtTime(0, end);
+        this._music.stop(end);
         this._music = null;
     }
 
