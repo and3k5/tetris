@@ -222,6 +222,7 @@ body.touch:not(.no-pad) .pad {
 body:not(.touch) [data-setting="buttons"],
 body:not(.touch) [data-setting="vibration"],
 body:not(.touch) .touch-help,
+body.touch [data-mode="clickTick"],
 body.touch .keys,
 .side-keys {
     display: none;
@@ -446,23 +447,48 @@ div#container > .tetris-logo {
     background: #46434d;
 }
 
-.overlay button.switch {
+label.switch {
+    min-height: 48px;
+    border-radius: 14px;
+}
+
+.switch small {
+    display: block;
+    color: #c9c5d1;
+    font-size: 13px;
+    font-weight: normal;
+}
+
+select {
+    min-width: 0;
+    min-height: 34px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #55515c;
+    color: inherit;
+    /* smaller text makes iOS zoom in */
+    font: bold 16px sans-serif;
+}
+
+.overlay .switch {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    width: 270px;
-    padding: 0 16px;
+    width: min(320px, 100%);
+    padding: 4px 16px;
     background: #2b2930;
+    text-align: left;
 }
 
-.switch::after {
+button.switch::after {
     content: "Off";
     min-width: 48px;
     padding: 3px 0;
     border-radius: 8px;
     background: #55515c;
     font-size: 14px;
+    text-align: center;
 }
 
 .switch[aria-checked="true"]::after {
@@ -515,19 +541,27 @@ div#container > .tetris-logo {
         font-size: 13px;
     }
 
-    [data-screen="settings"] {
+    [data-screen="settings"],
+    [data-screen="modes"],
+    [data-screen="paused"] {
         grid-auto-flow: row;
         grid-template: auto / auto auto;
         gap: 8px;
     }
 
     [data-screen="settings"] h1,
-    [data-screen="settings"] .secondary {
+    [data-screen="settings"] .secondary,
+    [data-screen="modes"] h1,
+    [data-screen="paused"] h1 {
         grid-column: 1 / -1;
     }
 
-    .overlay button.switch {
-        width: min(270px, 44vw);
+    .overlay .switch {
+        width: min(320px, 46vw);
+    }
+
+    [data-action="startModes"] {
+        grid-column: 1;
     }
 }
 

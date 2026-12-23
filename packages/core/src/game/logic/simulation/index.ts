@@ -4,7 +4,6 @@ import { StaticNextBrick } from "../next-brick";
 import { getPositions } from "./positions";
 import { getScore, sortMovements } from "./simulate-rating";
 import { Brick } from "../../../brick/brick";
-import { Color } from "../../../utils/color";
 
 export function cloneGame(game, setupChanges) {
     const bricks = game.bricks.concat().map((b) => b.clone());
@@ -99,15 +98,6 @@ class SimulatorRunner {
         });
     }
 
-    drawMovements() {
-        if (this._movements.length > 0) {
-            const brick = this._movements[0].brick;
-            console.debug("drawing", brick);
-            const color = new Color(255, 255, 255, 0.2);
-            setTimeout(() => this._game.drawBrick(brick, color), 50);
-        }
-    }
-
     cancel() {
         this._cancelled = true;
     }
@@ -123,7 +113,6 @@ class SimulatorRunner {
             this._game.addEvent("tick", () => {
                 if (this.isCancelled !== false) return;
                 this.tick();
-                this.drawMovements();
             });
         } else {
             const ticker = () => {
@@ -151,7 +140,7 @@ class SimulatorRunner {
     }
 
     tick() {
-        if (this._game.running !== true) return;
+        if (this._game.running !== true || this._game.paused) return;
         if (this._mode === "assist") this.assistTick();
         else if (this._mode === "playback") this.playbackTick();
         else throw new Error("Mode is not supported: " + this._mode);

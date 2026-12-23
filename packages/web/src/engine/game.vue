@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { BRICK_SETS, MODE_SWITCHES } from "../modes";
+
 const KEYS: [string[], string][] = [
     [["←", "→"], "Move"],
     [["↑", "X"], "Turn right"],
@@ -95,7 +97,9 @@ const SETTINGS = [
 
         <div class="screen" data-screen="start" hidden>
             <p class="best" data-target="startBest" hidden></p>
+            <p class="best" data-target="startModes" hidden></p>
             <button type="button" class="primary" data-action="play">Play</button>
+            <button type="button" class="secondary" data-action="modes">Game modes</button>
             <button type="button" class="secondary" data-action="settings">Settings</button>
             <dl class="touch-help">
                 <div v-for="[gesture, action] in GESTURES" :key="action">
@@ -117,6 +121,7 @@ const SETTINGS = [
             <h1>Paused</h1>
             <button type="button" class="primary" data-action="continue">Continue</button>
             <button type="button" class="secondary" data-action="restart">Restart</button>
+            <button type="button" class="secondary" data-action="modes">Game modes</button>
             <button type="button" class="secondary" data-action="settings">Settings</button>
         </div>
 
@@ -144,6 +149,34 @@ const SETTINGS = [
             >
                 {{ label }}
             </button>
+            <button type="button" class="secondary" data-action="back">Back</button>
+        </div>
+
+        <div class="screen" data-screen="modes" hidden>
+            <h1>Game modes</h1>
+            <label class="switch">
+                Bricks
+                <select data-target="brickSet">
+                    <option v-for="[name, label] in BRICK_SETS" :key="name" :value="name">
+                        {{ label }}
+                    </option>
+                </select>
+            </label>
+            <button
+                v-for="[name, value, label, help] in MODE_SWITCHES"
+                :key="name"
+                type="button"
+                role="switch"
+                class="switch"
+                aria-checked="false"
+                :data-mode="name"
+                :data-value="value"
+            >
+                <span
+                    >{{ label }}<small>{{ help }}</small></span
+                >
+            </button>
+            <button type="button" class="primary" data-action="startModes">Start new game</button>
             <button type="button" class="secondary" data-action="back">Back</button>
         </div>
     </div>

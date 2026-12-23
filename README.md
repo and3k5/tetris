@@ -28,6 +28,24 @@ npm run --workspace packages/web dev
 
 On touch screens there are also buttons, which can be hidden in the settings.
 
+## Game modes
+
+"Game modes" on the start and pause screens changes the rules. The choices end up in the address, so
+they can be shared as a link:
+
+| Parameter     | Effect                                                               |
+| ------------- | -------------------------------------------------------------------- |
+| `setup=ez`    | Only squares                                                         |
+| `setup=ez2`   | Only L, J and long bricks                                            |
+| `setup=long`  | Only long bricks                                                     |
+| `setup=shit`  | Only zigzags                                                         |
+| `next=ez`     | You get the brick that fits best                                     |
+| `simulate=1`  | The computer plays                                                   |
+| `clickTick=1` | Bricks only fall when you click the board                            |
+| `view=lite`   | Only the board, hold and next, e.g. to show the game in another page |
+
+The best score is only saved for the normal game.
+
 ## Rules
 
 - Every set of seven bricks has one of each, in random order.

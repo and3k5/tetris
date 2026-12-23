@@ -12,6 +12,7 @@ import { Keyboard } from "./input/keyboard";
 import { attachPressButton } from "./input/press-button";
 import { attachTouchSurface, preventBrowserGestures } from "./input/touch-surface";
 import { BoardLayout } from "./layout";
+import { describeModes, getModes, isNormalGame, withModes } from "./modes";
 import { loadNumber, loadSetting, saveNumber, saveSetting } from "./settings";
 
 const container = document.querySelector<HTMLDivElement>("#container");
@@ -146,8 +147,7 @@ function vibrate(name: string) {
 let result = { score: 0, lines: 0, level: 1 };
 const formatNumber = (value: number) => value.toLocaleString("en-US").replace(/,/g, "\u00a0");
 
-// the other sets of bricks are easier, or much harder
-const hasBest = options.setup == null && options.next == null && options.simulate == null;
+const hasBest = isNormalGame(options);
 let best = hasBest ? loadNumber("best", 0) : 0;
 
 function showBest(element: HTMLElement) {
@@ -218,11 +218,65 @@ function continueGame() {
     step(3);
 }
 
+// --- game modes ---
+
+const PLAY_AFTER_RELOAD = "tetris.play";
+const currentModes = getModes(url);
+const brickSet = target<HTMLSelectElement>("brickSet");
+const modeSwitches = container.querySelectorAll<HTMLElement>("[data-mode]");
+
+function showModes() {
+    brickSet.value = currentModes.setup;
+    // a name that is not known
+    if (brickSet.selectedIndex < 0) brickSet.value = "";
+    for (const button of modeSwitches) {
+        const on = currentModes[button.dataset.mode] === button.dataset.value;
+        button.setAttribute("aria-checked", String(on));
+    }
+    showScreen("modes");
+}
+
+for (const button of modeSwitches) {
+    button.addEventListener("click", () => {
+        const on = button.getAttribute("aria-checked") === "true";
+        button.setAttribute("aria-checked", String(!on));
+    });
+}
+
+/** The modes are part of the address, so a game can be shared or added to the home screen */
+function startModes() {
+    const modes = { setup: brickSet.value };
+    for (const button of modeSwitches) {
+        const on = button.getAttribute("aria-checked") === "true";
+        modes[button.dataset.mode] = on ? button.dataset.value : "";
+    }
+    try {
+        sessionStorage.setItem(PLAY_AFTER_RELOAD, "1");
+    } catch {
+        // then the start screen is shown first
+    }
+    const newUrl = withModes(url, modes);
+    if (newUrl.href === location.href) location.reload();
+    else location.assign(newUrl);
+}
+
+function shouldPlayRightAway() {
+    try {
+        const value = sessionStorage.getItem(PLAY_AFTER_RELOAD);
+        sessionStorage.removeItem(PLAY_AFTER_RELOAD);
+        return value != null;
+    } catch {
+        return false;
+    }
+}
+
 const ACTIONS = {
     play,
     restart: play,
     continue: continueGame,
     settings: () => showScreen("settings"),
+    modes: showModes,
+    startModes,
     back: () => showScreen(state),
 };
 for (const button of overlay.querySelectorAll<HTMLElement>("[data-action]")) {
@@ -261,13 +315,18 @@ function onKeyDown(event: KeyboardEvent) {
     // e.g. ctrl+c is for the browser
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-    const inSettings = !overlay.querySelector<HTMLElement>("[data-screen=settings]").hidden;
+    const submenu = overlay.querySelector(
+        "[data-screen=settings]:not([hidden]), [data-screen=modes]:not([hidden])",
+    );
+    if (!overlay.hidden && submenu != null) {
+        if (event.key === "Escape" && !event.repeat) ACTIONS.back();
+        return;
+    }
 
     if (event.key === "Escape" || event.key.toLowerCase() === "p") {
         event.preventDefault();
         if (event.repeat) return;
-        if (!overlay.hidden && inSettings) ACTIONS.back();
-        else if (state === "paused") continueGame();
+        if (state === "paused") continueGame();
         else pause();
         return;
     }
@@ -276,7 +335,7 @@ function onKeyDown(event: KeyboardEvent) {
         return;
     }
     const onButton = event.target instanceof Element && event.target.closest("button") != null;
-    if (event.key === "Enter" && !event.repeat && !onButton && !inSettings) {
+    if (event.key === "Enter" && !event.repeat && !onButton) {
         event.preventDefault();
         if (state === "paused") continueGame();
         else if (state === "start" || state === "over") play();
@@ -340,5 +399,9 @@ worker.addEventListener("message", (event) => {
 applySettings();
 if (!autoPlay) {
     showBest(target("startBest"));
+    const description = describeModes(currentModes);
+    target("startModes").textContent = description;
+    target("startModes").hidden = description === "";
     setState("start");
+    if (shouldPlayRightAway()) play();
 }
