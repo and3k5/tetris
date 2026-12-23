@@ -30,6 +30,15 @@ export class SoundController {
         this.ready = true;
     }
 
+    /**
+     * Browsers keep audio suspended until the player has touched the page or pressed a key, and
+     * iOS suspends it again after e.g. a phone call. Must be called from an input event.
+     */
+    unlock() {
+        if (this._context == null || this._context.state === "running") return;
+        this._context.resume().catch((e) => console.debug("could not resume sound", e));
+    }
+
     get allSoundKeys() {
         return Object.keys(this._audioBuffers);
     }

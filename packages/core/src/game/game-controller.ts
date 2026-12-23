@@ -5,7 +5,7 @@ export function executeTick(game) {
 }
 export function gameControlDown(game) {
     const func = () => {
-        if (game.setup.clickTick !== true) executeTick(game);
+        if (game.setup.clickTick !== true && game.paused !== true) executeTick(game);
         setTimeout(func, game.movingSpeed);
     };
     func();

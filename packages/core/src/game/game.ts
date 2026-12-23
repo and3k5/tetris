@@ -55,6 +55,9 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
 
     private _RUNNING = true;
 
+    // stops ticks and input without ending the game
+    paused = false;
+
     private _socket = null;
 
     socket = null;
@@ -397,6 +400,7 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
                 this.bricks[this.getMovingBrick().findMe()] = HOLDING2;
                 this.HOLDINGCOUNT++;
             }
+            this.PENDINGUPDATE = true;
         }
     }
 
@@ -564,6 +568,17 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
     runEvent(name, _this, ...args) {
         // eslint-disable-next-line prefer-spread
         this._eventController.trigger.apply(this._eventController, [name, _this].concat(args));
+    }
+
+    restart() {
+        this._bricks = [];
+        this._HOLDING = null;
+        this.HOLDINGCOUNT = 0;
+        this.score = 0;
+        this.paused = false;
+        this._RUNNING = true;
+        this.addNewBrick();
+        this.PENDINGUPDATE = true;
     }
 
     loseView() {

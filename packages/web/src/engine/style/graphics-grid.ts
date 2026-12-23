@@ -1,3 +1,4 @@
+const MAX_CACHE_SIZE = 10;
 const cache = [];
 class CacheKey {
     private _color;
@@ -39,6 +40,7 @@ export function getGrid(color, gridWidth, gridHeight, countX, countY) {
     if (match.length > 0) return match[0].data;
     const newObj = { key, data: createGrid(color, gridWidth, gridHeight, countX, countY) };
     cache.push(newObj);
+    if (cache.length > MAX_CACHE_SIZE) cache.shift();
     return newObj.data;
 }
 
@@ -48,7 +50,7 @@ function createGrid(color, gridWidth, gridHeight, countX, countY) {
     // canvas.height = gridHeight * countY;
     const ctx = canvas.getContext("2d");
     ctx.strokeStyle = color.toRGBAString();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = Math.max(1, Math.round(gridWidth / 15));
 
     for (let x = 0; x <= countX; x++) {
         ctx.beginPath();

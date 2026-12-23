@@ -284,9 +284,14 @@ export class Brick {
         return this.rotate_okay(this, blocks2 || this.createRotatedRightBlocks(), Throw);
     }
 
-    rotate(Throw = false) {
+    rotateLeft(Throw = false) {
+        return this.rotate(Throw, -1);
+    }
+
+    rotate(Throw = false, direction: 1 | -1 = 1) {
         if (this.game.running) {
-            const blocks2 = this.createRotatedRightBlocks();
+            const blocks2 =
+                direction === -1 ? this.createRotatedLeftBlocks() : this.createRotatedRightBlocks();
             if (this.canRotate(Throw, blocks2)) {
                 //yeah
                 this.requestUpdate();
@@ -320,7 +325,7 @@ export class Brick {
             }
 
             this.blocks = blocks2;
-            this._rotation = (this._rotation + 1) % 4;
+            this._rotation = (this._rotation + 4 + direction) % 4;
         }
     }
 

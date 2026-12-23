@@ -5,8 +5,14 @@ import { StateValue } from "./StateValue";
 import { RadialGradient, LinearGradient } from "./style/gradient";
 import { drawGrid } from "./style/graphics-grid";
 
+// hold and next are drawn on a grid of 6x6 blocks
+const PREVIEW_BLOCKS = 6;
+
 export class WebGraphicEngine extends EngineBase {
+    // sizes are in canvas pixels, and are set from the page by resize()
     private _brickSize = 30;
+
+    private _previewBrickSize = 20;
 
     private _gameCtx;
     private _holdingCtx;
@@ -31,6 +37,20 @@ export class WebGraphicEngine extends EngineBase {
 
     set brickSize(v) {
         this._brickSize = v;
+    }
+
+    get previewBrickSize() {
+        return this._previewBrickSize;
+    }
+
+    get previewScale() {
+        return this.brickSize / this.previewBrickSize;
+    }
+
+    resize(brickSize: number, previewBrickSize: number) {
+        this._brickSize = brickSize;
+        this._previewBrickSize = previewBrickSize;
+        this.game.PENDINGUPDATE = true;
     }
 
     get gameCtx() {
@@ -58,9 +78,10 @@ export class WebGraphicEngine extends EngineBase {
     }
 
     clearCanvases() {
+        const previewSize = this.previewBrickSize * PREVIEW_BLOCKS;
         this.clearCanvas(this._gameCtx, this.canvasWidth, this.canvasHeight);
-        this.clearCanvas(this._holdingCtx, this.brickSize * 4, this.brickSize * 4);
-        this.clearCanvas(this._nextCtx, this.brickSize * 4, this.brickSize * 4);
+        this.clearCanvas(this._holdingCtx, previewSize, previewSize);
+        this.clearCanvas(this._nextCtx, previewSize, previewSize);
     }
 
     clear() {
@@ -68,7 +89,6 @@ export class WebGraphicEngine extends EngineBase {
     }
 
     drawGrid() {
-        const BRICKSIZESCALE = 1.5;
         drawGrid(
             this._gameCtx,
             this.game.gridColor,
@@ -77,9 +97,23 @@ export class WebGraphicEngine extends EngineBase {
             this.game.width,
             this.game.height,
         );
-        const smallBrickSize = this.brickSize / BRICKSIZESCALE;
-        drawGrid(this._nextCtx, this.game.gridColor, smallBrickSize, smallBrickSize, 6, 6);
-        drawGrid(this._holdingCtx, this.game.gridColor, smallBrickSize, smallBrickSize, 6, 6);
+        const smallBrickSize = this.previewBrickSize;
+        drawGrid(
+            this._nextCtx,
+            this.game.gridColor,
+            smallBrickSize,
+            smallBrickSize,
+            PREVIEW_BLOCKS,
+            PREVIEW_BLOCKS,
+        );
+        drawGrid(
+            this._holdingCtx,
+            this.game.gridColor,
+            smallBrickSize,
+            smallBrickSize,
+            PREVIEW_BLOCKS,
+            PREVIEW_BLOCKS,
+        );
     }
 
     clearState() {
@@ -186,7 +220,6 @@ export class WebGraphicEngine extends EngineBase {
 
     drawBricks() {
         const removedGameEntries = this.clearState();
-        const BRICKSIZESCALE = 1.5;
 
         const bricks = this.game.bricks;
         for (const i in bricks) {
@@ -217,7 +250,7 @@ export class WebGraphicEngine extends EngineBase {
             x: 2,
             y: 2,
             color: this.game.colors[this.game.nextRandom],
-            scale: BRICKSIZESCALE,
+            scale: this.previewScale,
         });
 
         if (this.game.holding != null) {
@@ -227,7 +260,7 @@ export class WebGraphicEngine extends EngineBase {
                 brick: this.game.holding,
                 x: 2,
                 y: 2,
-                scale: BRICKSIZESCALE,
+                scale: this.previewScale,
             });
         }
     }
@@ -297,7 +330,15 @@ export class WebGraphicEngine extends EngineBase {
         const w = brickSize;
         const h = brickSize;
 
-        let fstyle = new RadialGradient(ctx, x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, 40);
+        let fstyle = new RadialGradient(
+            ctx,
+            x + w / 2,
+            y + h / 2,
+            0,
+            x + w / 2,
+            y + h / 2,
+            w * (4 / 3),
+        );
         fstyle.addColor(0, color);
         fstyle.addColor(1, color.alphaScale(0.5));
         ctx.fillStyle = fstyle.compile();
@@ -355,10 +396,10 @@ export class WebGraphicEngine extends EngineBase {
         if (force === true || game.PENDINGUPDATE) {
             this.drawBricks();
             game.PENDINGUPDATE = false;
+            this.clearCanvases();
+            this.drawGrid();
+            this.drawStates();
         }
-        this.clearCanvases();
-        this.drawGrid();
-        this.drawStates();
         if (loop === true) {
             requestAnimationFrame(() => this.render(false, loop));
         }
