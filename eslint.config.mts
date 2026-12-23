@@ -96,19 +96,6 @@ export default defineConfig([
     //     ],
     // },
     {
-        basePath: "packages/log-server",
-        extends: [
-            globalIgnores(["dist/**/*"], "Ignore dist"),
-            {
-                languageOptions: {
-                    parserOptions: {
-                        tsconfigRootDir: resolve(__dirname, "workspaces/log-server"),
-                    },
-                },
-            },
-        ],
-    },
-    {
         basePath: "packages/web",
         extends: [
             globalIgnores(["dist/**/*"], "Ignore dist"),
