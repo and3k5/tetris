@@ -1,12 +1,14 @@
 import { TetrisGame } from "../game";
 import { EngineBase } from "../engine";
-import { EasyNextBrick } from "../logic/next-brick";
+import { EasyNextBrick, RudeNextBrick } from "../logic/next-brick";
 import { defaultGame, easyGame, easyGame2, ITetrisSetup, longPieceGame, shitGame } from "../setup";
 
 export class Options {
     setup: string | null = null;
     next: string | null = null;
-    simulate: boolean | string | null = null;
+    simulate: boolean | null = null;
+    speed?: string | null = null;
+    smart?: string | null = null;
     clickTick?: boolean = null;
     view? = null;
     sound?: null | "off" = null;
@@ -38,18 +40,17 @@ export function init(options: Options, engine: EngineBase) {
         case "ez":
             setup.nextBrick = new EasyNextBrick();
             break;
+        case "rude":
+            setup.nextBrick = new RudeNextBrick();
+            break;
         default:
             break;
     }
 
-    switch (options.simulate) {
-        case true:
-            setup.simulator = true;
-            break;
-        case "2":
-            setup.simulator = true;
-            setup.simulateMode = "fast";
-            break;
+    if (options.simulate === true) {
+        setup.simulator = true;
+        setup.simulateSpeed = options.speed;
+        setup.simulateSmartness = options.smart;
     }
 
     if (options.clickTick === true) setup.clickTick = true;

@@ -1,6 +1,6 @@
 import { init, Options } from ".";
 import { EngineBase } from "../engine";
-import { EasyNextBrick } from "../logic/next-brick";
+import { EasyNextBrick, RudeNextBrick } from "../logic/next-brick";
 
 class TestEngine extends EngineBase {
     initRender() {}
@@ -14,10 +14,12 @@ describe("init", () => {
         vi.useRealTimers();
     });
 
-    it("plays faster with simulate=2", () => {
-        const [normal, fast] = [true, "2"].map((simulate) => {
+    it("plays at different speeds", () => {
+        const [slow, normal, fast, turbo] = ["slow", null, "fast", "turbo"].map((speed) => {
             const options = new Options();
-            options.simulate = simulate;
+            options.simulate = true;
+            options.speed = speed;
+            options.smart = "clever";
             const game = init(options, new TestEngine());
             let bricks = 0;
             game.addEvent("current-brick-change", () => bricks++);
@@ -25,23 +27,32 @@ describe("init", () => {
             vi.clearAllTimers();
             return bricks;
         });
-        expect(normal).toBeGreaterThan(0);
+        expect(slow).toBeGreaterThan(0);
+        expect(normal).toBeGreaterThan(slow);
         expect(fast).toBeGreaterThan(3 * normal);
+        expect(turbo).toBeGreaterThan(fast);
     });
 
-    for (const setup of [null, "ez", "ez2", "long", "shit"]) {
-        it(`can play with next=ez and setup=${setup}`, () => {
-            const options = new Options();
-            options.next = "ez";
-            options.setup = setup;
+    for (const [next, type] of [
+        ["ez", EasyNextBrick],
+        ["rude", RudeNextBrick],
+    ] as const) {
+        for (const setup of [null, "ez", "ez2", "long", "shit"]) {
+            it(`can play with next=${next} and setup=${setup}`, () => {
+                const options = new Options();
+                options.next = next;
+                options.setup = setup;
 
-            const game = init(options, new TestEngine());
+                const game = init(options, new TestEngine());
+                const chooseBrick = vi.spyOn(game.setup.nextBrick, "nextBrick");
 
-            expect(game.setup.nextBrick).toBeInstanceOf(EasyNextBrick);
-            for (let i = 0; i < 5; i++) {
-                game.input.smashDown();
-                expect(game.brickforms[game.nextRandom]).toBeDefined();
-            }
-        });
+                expect(game.setup.nextBrick).toBeInstanceOf(type);
+                for (let i = 0; i < 5; i++) {
+                    game.input.smashDown();
+                    expect(game.brickforms[game.nextRandom]).toBeDefined();
+                }
+                expect(chooseBrick).toHaveBeenCalledTimes(5);
+            });
+        }
     }
 });

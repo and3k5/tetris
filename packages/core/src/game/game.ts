@@ -517,8 +517,9 @@ export class TetrisGame<TEngine extends EngineBase = EngineBase> {
     }
 
     private chooseNextBrick(): number {
-        const { sequence } = this.setup;
-        if (!Array.isArray(sequence)) return this._nextRandomGenerator.nextBrick(this);
+        const { sequence, nextBrick } = this.setup;
+        if (!Array.isArray(sequence) || nextBrick != null)
+            return this._nextRandomGenerator.nextBrick(this);
         this._currentSequence = (this._currentSequence + 1) % sequence.length;
         return sequence[this._currentSequence];
     }

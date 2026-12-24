@@ -12,7 +12,15 @@ import { Keyboard } from "./input/keyboard";
 import { attachPressButton } from "./input/press-button";
 import { attachTouchSurface, preventBrowserGestures } from "./input/touch-surface";
 import { BoardLayout } from "./layout";
-import { describeModes, getModes, isNormalGame, Modes, withModes } from "./modes";
+import {
+    AUTO_PLAY_MODES,
+    describeModes,
+    getModes,
+    isNormalGame,
+    Modes,
+    upgradeUrl,
+    withModes,
+} from "./modes";
 import { loadNumber, loadSetting, saveNumber, saveSetting } from "./settings";
 
 const container = document.querySelector<HTMLDivElement>("#container");
@@ -40,7 +48,7 @@ const worker = new Worker(new URL("./web-worker.ts", import.meta.url), {
 });
 
 export const options = new Options();
-const url = new URL(location.href);
+const url = upgradeUrl(new URL(location.href));
 initOptionsFromUrl(url);
 if (options.view === "lite") document.body.classList.add("lite-view");
 
@@ -235,8 +243,18 @@ function showModes() {
         const on = currentModes[button.dataset.mode] === button.dataset.value;
         button.setAttribute("aria-checked", String(on));
     }
+    showAutoPlayModes();
     showScreen("modes");
 }
+
+function showAutoPlayModes() {
+    const choice = (name: string) =>
+        container.querySelector<HTMLSelectElement>(`[data-choice=${name}]`);
+    const on = choice("simulate").value !== "";
+    for (const name of AUTO_PLAY_MODES) choice(name).closest("label").hidden = !on;
+}
+
+for (const select of modeChoices) select.addEventListener("change", showAutoPlayModes);
 
 for (const button of modeSwitches) {
     button.addEventListener("click", () => {

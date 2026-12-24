@@ -1,5 +1,7 @@
 import { getPossibleMoves, cloneGame } from "../simulation";
+import { findBestPlacement, getBoard } from "../simulation/planner";
 import { sortMovements } from "../simulation/simulate-rating";
+import { CLEVER_WEIGHTS } from "../simulation/smartness";
 
 /** Gives every brick once, in random order, before any of them comes again. */
 export class NextBrick {
@@ -69,5 +71,46 @@ export class EasyNextBrick extends NextBrick {
         const moves = getPossibleMoves(clone);
         //console.log(moves);
         return moves;
+    }
+}
+
+/** How often the worst brick comes, then the second worst, and so on */
+const RUDE_ODDS = [0.75, 0.2, 0.05];
+
+/** Gives the brick that fits worst, even when the one before it is placed as well as possible. */
+export class RudeNextBrick extends NextBrick {
+    // the choice depends on where the bricks before it have landed
+    lookAhead = 1;
+    // the brick that the player gets now
+    private _current: number | null = null;
+
+    nextBrick(game) {
+        const { brickforms, width } = game;
+        let board = getBoard(game);
+        if (this._current != null) {
+            const placed = findBestPlacement(
+                board,
+                brickforms[this._current],
+                width,
+                CLEVER_WEIGHTS,
+            );
+            if (placed != null) board = placed.board;
+        }
+
+        const worstFirst = brickforms
+            .map((blocks, index) => ({
+                index,
+                score: findBestPlacement(board, blocks, width, CLEVER_WEIGHTS)?.score ?? -Infinity,
+            }))
+            // never the same brick twice in a row, unless there is only one
+            .filter(({ index }) => brickforms.length === 1 || index !== this._current)
+            .sort((a, b) => (a.score === b.score ? 0 : a.score - b.score));
+
+        let choice = 0;
+        let random = Math.random();
+        while (choice < RUDE_ODDS.length - 1 && random >= RUDE_ODDS[choice])
+            random -= RUDE_ODDS[choice++];
+        this._current = worstFirst[Math.min(choice, worstFirst.length - 1)].index;
+        return this._current;
     }
 }

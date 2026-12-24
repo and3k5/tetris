@@ -39,13 +39,27 @@ they can be shared as a link:
 | `setup=ez2`   | Only L, J and long bricks                                            |
 | `setup=long`  | Only long bricks                                                     |
 | `setup=shit`  | Only zigzags                                                         |
-| `next=ez`     | You get the brick that fits best                                     |
+| `next=ez`     | Easy: you get the brick that fits best                               |
+| `next=rude`   | Rude: you usually get the brick that fits worst                      |
 | `simulate=1`  | The computer plays                                                   |
-| `simulate=2`  | The computer plays fast                                              |
+| `speed=...`   | How fast the computer plays: `slow`, `fast` or `turbo`               |
+| `smart=...`   | How well the computer plays, see below                               |
 | `clickTick=1` | Bricks only fall when you click the board                            |
 | `view=lite`   | Only the board, hold and next, e.g. to show the game in another page |
 
 The best score is only saved for the normal game.
+
+### Smartness
+
+| `smart=`   | The computer                                                            |
+| ---------- | ----------------------------------------------------------------------- |
+| `clueless` | Only tries to stay low, and often drops bricks at random                |
+| `beginner` | Sees holes, but does not use hold and makes mistakes                    |
+| not set    | Avoids holes and uses hold                                              |
+| `clever`   | Also keeps the surface smooth, so it rarely loses                       |
+| `genius`   | Plans for the next bricks too, and saves up to clear four lines at once |
+
+The levels are sets of parameters in `packages/core/src/game/logic/simulation/smartness/index.ts`.
 
 ## Rules
 

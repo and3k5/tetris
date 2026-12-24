@@ -1,9 +1,11 @@
 import { TetrisGame } from "../../game";
 import { EventController } from "../../../extensions/event";
-import { StaticNextBrick } from "../next-brick";
 import { getPositions } from "./positions";
 import { getScore, sortMovements } from "./simulate-rating";
 import { Brick } from "../../../brick/brick";
+import { SimpleMovement } from "./movement";
+import { planMove } from "./planner";
+import { pick, SMARTNESS, SPEEDS } from "./smartness";
 
 export function cloneGame(game, setupChanges) {
     const bricks = game.bricks.concat().map((b) => b.clone());
@@ -80,10 +82,6 @@ export function getPossibleMoves(game: TetrisGame, setupChanges?: unknown) {
     return positions;
 }
 
-/** Time between two actions, e.g. moving one column */
-const STEP_MS = 100;
-const FAST_STEP_MS = 15;
-
 class SimulatorRunner {
     private _movements = [];
     private _game;
@@ -130,7 +128,8 @@ class SimulatorRunner {
     }
 
     getTimeout() {
-        return this._game.setup.simulateMode === "fast" ? FAST_STEP_MS : STEP_MS;
+        // keeps up with the falling bricks at the higher levels
+        return Math.min(pick(SPEEDS, this._game.setup.simulateSpeed), this._game.movingSpeed);
     }
 
     tick() {
@@ -139,8 +138,8 @@ class SimulatorRunner {
     }
 
     getNewMove() {
-        this._movements = getPossibleMoves(this._game, { nextBrick: new StaticNextBrick(0) });
-        //console.log(this._movements[0]);
+        const plan = planMove(this._game, pick(SMARTNESS, this._game.setup.simulateSmartness));
+        this._movements = plan == null ? [] : [new SimpleMovement(plan)];
         this._eventController.trigger("update-movements", null, this._movements.concat());
     }
 
