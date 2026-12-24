@@ -24,7 +24,10 @@ export interface ITetrisSetup {
     sequence?: number[];
     nextBrick?: unknown;
     simulator?: boolean;
-    simulateMode?: "fast" | undefined;
+    /** One of SPEEDS */
+    simulateSpeed?: string | null;
+    /** One of SMARTNESS */
+    simulateSmartness?: string | null;
     clickTick?: boolean;
 }
 
@@ -58,7 +61,8 @@ export class TetrisSetup implements ITetrisSetup {
         this._nextBrick = extra.nextBrick;
     }
     simulator?: boolean;
-    simulateMode?: "fast";
+    simulateSpeed?: string | null;
+    simulateSmartness?: string | null;
     clickTick?: boolean;
 
     get nextBrick() {

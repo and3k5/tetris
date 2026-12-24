@@ -19,6 +19,8 @@ const options: Options = {
     setup: getValue(args, "setup"),
     next: getValue(args, "next"),
     simulate: getValue(args, "simulate") === "true",
+    speed: getValue(args, "speed"),
+    smart: getValue(args, "smart"),
 };
 
 init(options, graphicEngine);
