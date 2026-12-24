@@ -96,7 +96,7 @@ const VIBRATIONS = { gamebump: 15, gamerow: [30, 30, 30], gamefourrows: [40, 30,
 const settings = {
     // was saved as "muted" before there were more settings
     sound: loadSetting("sound", !loadSetting("muted", false)),
-    music: loadSetting("music", true),
+    music: loadSetting("music", false),
     vibration: loadSetting("vibration", true),
     buttons: loadSetting("buttons", true),
 };
