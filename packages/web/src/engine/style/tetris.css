@@ -1,22 +1,6 @@
+/* eslint-disable css/use-baseline -- user-select and outline work in all browsers the game supports */
+/* eslint-disable css/no-invalid-properties -- the rule does not follow env() and inherited variables */
 @import "lite-view.css";
-
-html {
-    height: 100%;
-}
-body {
-    background-color: rgb(50, 50, 50);
-    margin: 0;
-    text-align: center;
-    background: linear-gradient(rgb(50, 50, 50), rgb(60, 60, 60));
-    height: 100%;
-    display: flex;
-}
-
-html,
-body {
-    overflow-x: hidden;
-    overflow-y: hidden;
-}
 
 * {
     box-sizing: border-box;
@@ -24,81 +8,572 @@ body {
     margin: 0;
 }
 
+html,
 body {
-    box-sizing: border-box;
+    height: 100%;
+    overflow: hidden;
+    /* no pull-to-refresh or bouncing */
+    overscroll-behavior: none;
 }
 
+body {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(rgb(50, 50, 50), rgb(60, 60, 60)) rgb(50, 50, 50);
+    color: #fff;
+    font-family: sans-serif;
+    font-weight: bold;
+    text-align: center;
+    /* touches are handled by the game */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Upright screens: hold, score and next in a bar above the board, and the buttons below it */
 div#container {
-    display: flex;
-    flex-direction: column;
-    width: 600px;
-    margin: auto auto;
-    border-radius: 50px;
-    padding: 30px;
-    max-width: 100%;
-    max-height: 100%;
+    --gap: 8px;
+    /* room that is reserved on each side of the board */
+    --side: 0px;
+    --button: clamp(44px, min(16vw, 11vh), 84px);
+    --preview: clamp(48px, 9vmin, 84px);
+
+    display: grid;
+    grid-template:
+        "holding info next" auto "stage stage stage" minmax(0, 1fr)
+        "pad pad pad" auto / auto minmax(0, 1fr)
+        auto;
+    gap: var(--gap);
+    width: 100%;
+    height: 100%;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px))
+        calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
 }
 
-div#container > .screen {
+.stage {
+    grid-area: stage;
+    min-height: 0;
     display: flex;
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-around;
-    max-width: 100%;
-    max-height: 75%;
+    align-items: center;
+    justify-content: center;
 }
 
-div.holding,
-div.next {
-    text-align: left;
-    max-width: 20%;
+canvas {
+    display: block;
 }
 
 canvas#game {
-    background: linear-gradient(rgb(100, 100, 100), rgb(80, 80, 80));
+    flex: none;
+    background: #17171c;
     border-radius: 5px;
-    width: 100%;
-}
-
-.game-canvas-container {
-    position: relative;
-    max-width: 50%;
-    max-height: 100%;
 }
 
 canvas#holding,
 canvas#next {
-    width: 100%;
-}
-div.holding,
-div.next {
-    background-color: #000;
-    vertical-align: top;
-    border-radius: 20px;
-    background: linear-gradient(#1e1e1e, #3c3c3c);
-}
-div.holding p,
-div.next p,
-p.scorelbl {
-    font-family: sans-serif;
-    color: #fff;
-    font-weight: bold;
-    margin: 10px 0px 0px 10px;
+    width: var(--preview);
+    height: var(--preview);
 }
 
-/* <p>Score: <span id="score">0</span></p> */
-p.scorelbl {
-    margin: 0px 0px 10px 0px;
+/* room for two smaller bricks beside the first one */
+canvas#next {
+    width: calc(var(--preview) * 1.6);
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    padding: 0;
+    touch-action: none;
+    cursor: pointer;
+}
+
+button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+button svg {
+    display: block;
+    width: 30px;
+    height: 30px;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.holding,
+.next {
+    background: #17171c;
+    border-radius: 12px;
+    padding: 6px 8px;
+    font-size: 13px;
+}
+
+.holding {
+    grid-area: holding;
+}
+
+.next {
+    grid-area: next;
+}
+
+.holding canvas,
+.next canvas {
+    margin-top: 4px;
+}
+
+.info {
+    grid-area: info;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(4px, 3vw, 20px);
+}
+
+.numbers {
+    min-width: 40px;
+    font-size: 13px;
+}
+
+.numbers p {
+    white-space: nowrap;
+}
+
+.numbers span {
+    display: block;
+    font-size: 22px;
+    line-height: 1.15;
+}
+
+.numbers .level span {
+    display: inline;
+    font-size: inherit;
+}
+
+/* sound is also in the settings */
+@media (max-width: 359px) {
+    button.mute {
+        display: none;
+    }
+
+    .numbers span {
+        font-size: 17px;
+    }
+}
+
+button.round {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+button.round svg {
+    width: 22px;
+    height: 22px;
+}
+
+[aria-pressed="false"] .when-off,
+[aria-pressed="true"] .when-on {
+    display: none;
+}
+
+/* On-screen buttons, only for touch */
+.pad {
+    grid-area: pad;
+    display: none;
+    justify-content: center;
+    gap: var(--gap);
+}
+
+body.touch:not(.no-pad) .pad {
+    display: flex;
+}
+
+.pad-move,
+.pad-turn {
+    display: flex;
+    gap: var(--gap);
+}
+
+.pad button {
+    width: var(--button);
+    height: var(--button);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.27);
+    border-radius: 18px;
+}
+
+.pad button:active {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+body:not(.touch) [data-setting="buttons"],
+body:not(.touch) [data-setting="vibration"],
+body:not(.touch) .touch-help,
+body.touch [data-mode="clickTick"],
+body.touch .keys,
+.side-keys {
+    display: none;
+}
+
+/* Which key does what */
+.keys {
+    font-size: 13px;
+    font-weight: normal;
+    text-align: left;
+}
+
+.keys div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 27px;
+}
+
+.keys dt {
+    display: flex;
+    gap: 3px;
+}
+
+kbd {
+    min-width: 22px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #f3f1f5;
+    box-shadow: 0 2px 0 #a7a3ad;
+    color: #19181b;
+    font: bold 12px / 1.3 sans-serif;
+    text-align: center;
+}
+
+.menu-keys {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 24px;
+}
+
+div#container > .tetris-logo {
+    grid-area: logo;
+    display: none;
 }
 
 .tetris-logo {
     width: 300px;
     height: 73px;
-    background-image: url("logo.svg");
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
+    max-width: 80vw;
+    background: url("logo.svg") center / contain no-repeat;
     margin: auto;
-    margin-bottom: 10px;
-    max-width: 100%;
+}
+
+/* Wide screens: everything beside the board, with the buttons under the thumbs */
+@media (min-aspect-ratio: 1/1) {
+    div#container {
+        --side: 148px;
+        --button: clamp(44px, 17vh, 84px);
+
+        grid-template:
+            "holding stage next" auto
+            "keys stage info" minmax(0, 1fr)
+            "move stage turn" auto / minmax(0, 1fr) auto minmax(0, 1fr);
+        column-gap: 16px;
+    }
+
+    .info {
+        justify-self: start;
+        align-self: start;
+        gap: 6px;
+    }
+
+    .holding {
+        justify-self: end;
+        align-self: start;
+    }
+
+    .next {
+        justify-self: start;
+    }
+
+    body:not(.touch) canvas#next {
+        width: var(--preview);
+        height: calc(var(--preview) * 2.2);
+    }
+
+    body:not(.touch) .side-keys {
+        display: block;
+        /* in the same rows as the hold box, right below it */
+        grid-row: holding-start / keys-end;
+        grid-column: keys;
+        justify-self: end;
+        align-self: start;
+        margin-top: calc(var(--preview) + 56px);
+    }
+
+    body.touch .holding {
+        justify-self: start;
+    }
+
+    body.touch .next,
+    body.touch .info {
+        justify-self: end;
+    }
+
+    body.touch:not(.no-pad) .pad {
+        display: contents;
+    }
+
+    .pad-move {
+        grid-area: move;
+        flex-wrap: wrap;
+        width: calc(2 * var(--button) + var(--gap));
+        align-self: end;
+    }
+
+    .pad-turn {
+        grid-area: turn;
+        flex-direction: row-reverse;
+        justify-self: end;
+        align-self: end;
+    }
+}
+
+/* Room for the logo above the board on a desktop screen */
+@media (min-aspect-ratio: 1/1) and (min-height: 700px) {
+    body:not(.touch) div#container {
+        --preview: 108px;
+
+        grid-template:
+            "logo logo logo" auto
+            "holding stage next" auto
+            "keys stage info" minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+        padding-top: 24px;
+        padding-bottom: 24px;
+        row-gap: 16px;
+    }
+
+    body:not(.touch) div#container > .tetris-logo {
+        display: block;
+    }
+
+    body:not(.touch) .holding,
+    body:not(.touch) .next {
+        font-size: 16px;
+    }
+}
+
+/* Counting down before the game goes on */
+.countdown {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    font-size: clamp(90px, 30vmin, 200px);
+    color: #ffd21f;
+    text-shadow: 0 0 24px #000;
+    pointer-events: none;
+}
+
+/* Start, paused, game over and settings */
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    gap: clamp(6px, 2.5vh, 18px);
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px))
+        calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.overlay .tetris-logo {
+    flex: none;
+    margin: 0;
+    height: min(73px, 18vh);
+}
+
+.screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(6px, 2vh, 14px);
+}
+
+.overlay h1 {
+    font-size: 30px;
+    line-height: 1.1;
+}
+
+.best {
+    color: #ffd21f;
+    font-size: 18px;
+}
+
+.final-score {
+    font-size: 44px;
+    line-height: 1;
+}
+
+.overlay button {
+    min-width: 200px;
+    min-height: 44px;
+    padding: 0 28px;
+    border-radius: 14px;
+    /* a tap that was meant for the game must not press a button that just appeared */
+    animation: ignore-taps 0.5s;
+}
+
+.overlay button.primary {
+    min-height: 52px;
+    font-size: 20px;
+    background: #15803d;
+}
+
+.overlay button.secondary {
+    background: #46434d;
+}
+
+label.switch {
+    min-height: 48px;
+    border-radius: 14px;
+}
+
+.switch small {
+    display: block;
+    color: #c9c5d1;
+    font-size: 13px;
+    font-weight: normal;
+}
+
+select {
+    min-width: 0;
+    min-height: 34px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #55515c;
+    color: inherit;
+    /* smaller text makes iOS zoom in */
+    font: bold 16px sans-serif;
+}
+
+.overlay .switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: min(320px, 100%);
+    padding: 4px 16px;
+    background: #2b2930;
+    text-align: left;
+}
+
+button.switch::after {
+    content: "Off";
+    min-width: 48px;
+    padding: 3px 0;
+    border-radius: 8px;
+    background: #55515c;
+    font-size: 14px;
+    text-align: center;
+}
+
+.switch[aria-checked="true"]::after {
+    content: "On";
+    background: #15803d;
+}
+
+.touch-help {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+    font-size: 15px;
+    text-align: left;
+}
+
+.touch-help div {
+    display: grid;
+    grid-template-columns: 170px auto;
+    gap: 12px;
+}
+
+.touch-help dt {
+    font-weight: normal;
+}
+
+/* Low screens: buttons on the left and the help on the right */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+    .overlay .tetris-logo {
+        height: min(50px, 14vh);
+    }
+
+    .screen {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: repeat(4, auto);
+        align-items: center;
+        justify-items: center;
+        gap: 6px 28px;
+    }
+
+    .screen h1,
+    .screen p {
+        grid-column: 1;
+    }
+
+    .screen .touch-help,
+    .screen .menu-keys {
+        grid-column: 2;
+        grid-row: 1 / -1;
+        font-size: 13px;
+    }
+
+    [data-screen="settings"],
+    [data-screen="modes"],
+    [data-screen="paused"] {
+        grid-auto-flow: row;
+        grid-template: auto / auto auto;
+        gap: 8px;
+    }
+
+    [data-screen="settings"] h1,
+    [data-screen="settings"] .secondary,
+    [data-screen="modes"] h1,
+    [data-screen="paused"] h1 {
+        grid-column: 1 / -1;
+    }
+
+    .overlay .switch {
+        width: min(320px, 46vw);
+    }
+
+    [data-action="startModes"] {
+        grid-column: 1;
+    }
+}
+
+@media (max-height: 300px) {
+    .overlay .tetris-logo {
+        display: none;
+    }
+}
+
+@keyframes ignore-taps {
+    from,
+    to {
+        pointer-events: none;
+    }
 }

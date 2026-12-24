@@ -1,18 +1,15 @@
 body.lite-view {
     background: rgba(0, 0, 0, 0) !important;
-    margin: 0px auto;
-    overflow: hidden;
 }
-body.lite-view .tetris-logo {
+body.lite-view .tetris-logo,
+body.lite-view button.round,
+body.lite-view .side-keys,
+body.lite-view .pad {
     display: none !important;
 }
-body.lite-view #container {
-    background: rgba(0, 0, 0, 0) !important;
-    scale: 1.5;
-}
 
-body.lite-view span.holding,
-body.lite-view span.next,
+body.lite-view .holding,
+body.lite-view .next,
 body.lite-view #game {
     border-radius: 0 !important;
 }

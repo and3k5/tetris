@@ -1,29 +1,36 @@
-import { Blocks, Brick } from "@tetris/core/brick/brick";
+import { Blocks } from "@tetris/core/brick/brick";
 import { EngineBase } from "@tetris/core/game/engine";
 import { Color } from "@tetris/core/utils/color";
-import { StateValue } from "./StateValue";
-import { RadialGradient, LinearGradient } from "./style/gradient";
 import { drawGrid } from "./style/graphics-grid";
 
+/** Hold and next have room for this many blocks: the longest brick with some space around it */
+const PREVIEW_BLOCKS = 4.8;
+/** Size of the second and third next brick, compared to the first */
+export const SMALL_PREVIEW = 0.6;
+
+export interface CanvasSizes {
+    brickSize: number;
+    /** Width and height of the hold box, and of the first brick in the next box */
+    previewSize: number;
+    /** Whether the next bricks are below each other, instead of small ones beside the first */
+    nextVertical: boolean;
+}
+
+function forEachBlock(blocks: Blocks, callback: (x: number, y: number) => void) {
+    blocks.forEach((row, y) => row.forEach((block, x) => block && callback(x, y)));
+}
+
 export class WebGraphicEngine extends EngineBase {
+    // sizes are in canvas pixels, and are set from the page by resize()
     private _brickSize = 30;
+
+    private _previewSize = 60;
+
+    private _nextVertical = false;
 
     private _gameCtx;
     private _holdingCtx;
     private _nextCtx;
-    private _score;
-
-    private _state: {
-        bricks: {
-            holding: StateValue[];
-            game: StateValue[];
-            next: StateValue[];
-        };
-    } | null = null;
-
-    get score() {
-        return this._score;
-    }
 
     get brickSize() {
         return this._brickSize;
@@ -31,6 +38,13 @@ export class WebGraphicEngine extends EngineBase {
 
     set brickSize(v) {
         this._brickSize = v;
+    }
+
+    resize({ brickSize, previewSize, nextVertical }: CanvasSizes) {
+        this._brickSize = brickSize;
+        this._previewSize = previewSize;
+        this._nextVertical = nextVertical;
+        this.game.PENDINGUPDATE = true;
     }
 
     get gameCtx() {
@@ -57,275 +71,147 @@ export class WebGraphicEngine extends EngineBase {
         postMessage({ type: "init-input" });
     }
 
-    clearCanvases() {
-        this.clearCanvas(this._gameCtx, this.canvasWidth, this.canvasHeight);
-        this.clearCanvas(this._holdingCtx, this.brickSize * 4, this.brickSize * 4);
-        this.clearCanvas(this._nextCtx, this.brickSize * 4, this.brickSize * 4);
-    }
-
     clear() {
-        this.clearState();
+        this.clearCanvas(this._gameCtx, this.canvasWidth, this.canvasHeight);
     }
 
-    drawGrid() {
-        const BRICKSIZESCALE = 1.5;
-        drawGrid(
-            this._gameCtx,
-            this.game.gridColor,
-            this.brickSize,
-            this.brickSize,
-            this.game.width,
-            this.game.height,
-        );
-        const smallBrickSize = this.brickSize / BRICKSIZESCALE;
-        drawGrid(this._nextCtx, this.game.gridColor, smallBrickSize, smallBrickSize, 6, 6);
-        drawGrid(this._holdingCtx, this.game.gridColor, smallBrickSize, smallBrickSize, 6, 6);
+    drawBoard() {
+        const ctx = this._gameCtx;
+        const { game, brickSize } = this;
+        this.clear();
+        drawGrid(ctx, game.gridColor, brickSize, brickSize, game.width, game.height);
+
+        for (const brick of game.bricks) {
+            if (game.ghostDrawing && brick.moving && game.running) {
+                const y = brick.getLowestPosition();
+                forEachBlock(brick.blocks, (bx, by) =>
+                    this.drawGhostSquare(ctx, brick.x + bx, y + by, brick.color),
+                );
+            }
+            this.drawBrickForm(ctx, brick.blocks, brick.x, brick.y, brick.color);
+        }
+
+        // filled lines light up, and then fade out
+        if (game.clearingRows.length > 0) {
+            const progress = game.clearProgress;
+            for (const y of game.clearingRows) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, progress * 4)})`;
+                ctx.fillRect(0, y * brickSize, this.canvasWidth, brickSize);
+                ctx.fillStyle = `rgba(23, 23, 28, ${Math.max(0, progress * 2 - 1)})`;
+                ctx.fillRect(0, y * brickSize, this.canvasWidth, brickSize);
+            }
+        }
     }
 
-    clearState() {
-        if (this._state == null) {
-            this._state = {
-                bricks: {
-                    holding: [],
-                    game: [],
-                    next: [],
-                },
-            };
-        }
-        this.clearArray(this._state.bricks.holding);
-        const removedGameItems = this.clearArray(this._state.bricks.game);
-        this.clearArray(this._state.bricks.next);
-        return removedGameItems;
+    drawHolding() {
+        const size = this._previewSize;
+        const { holding } = this.game;
+        this.clearCanvas(this._holdingCtx, size, size);
+        if (holding == null) return;
+        // it can be used once for each brick
+        this._holdingCtx.globalAlpha = this.game.canUseHolding ? 1 : 0.3;
+        this.drawPreview(this._holdingCtx, holding.blocks, holding.color, 0, 0, size, size);
     }
 
-    clearArray(array) {
-        return array.splice(0, array.length);
-    }
+    drawNext() {
+        const size = this._previewSize;
+        const small = Math.round(size * SMALL_PREVIEW);
+        const ctx = this._nextCtx;
+        const vertical = this._nextVertical;
+        this.clearCanvas(ctx, vertical ? size : size + small, vertical ? size + 2 * small : size);
 
-    addToState({
-        brick,
-        old,
-        state,
-        x,
-        y,
-        blocks,
-        color,
-        scale = 1,
-    }: {
-        brick?: Brick | undefined;
-        old?: StateValue[] | undefined;
-        state: StateValue[];
-        x?: number | undefined;
-        y?: number | undefined;
-        blocks?: Blocks | undefined;
-        color?: Color | undefined;
-        scale?: number | undefined;
-    }) {
-        if (typeof old === "undefined") {
-            old = state;
-        }
-
-        let entry = brick != null ? old.filter((b) => b.brick === brick)[0] : null;
-
-        if (typeof x !== "number") {
-            if (brick instanceof Brick) {
-                x = brick.x;
-            } else {
-                throw new Error("Missing x coordinate");
+        this.game.upcoming.forEach((index, i) => {
+            const blocks = this.game.brickforms[index] as Blocks;
+            const color = this.game.colors[index];
+            if (i === 0) this.drawPreview(ctx, blocks, color, 0, 0, size, size);
+            else if (vertical)
+                this.drawPreview(ctx, blocks, color, 0, size + (i - 1) * small, size, small);
+            else {
+                const half = size / 2;
+                this.drawPreview(ctx, blocks, color, size, (i - 1) * half, small, half);
             }
-        }
-
-        if (typeof y !== "number") {
-            if (brick instanceof Brick) {
-                y = brick.y;
-            } else {
-                throw new Error("Missing x coordinate");
-            }
-        }
-
-        if (typeof blocks === "undefined") {
-            if (brick instanceof Brick) {
-                blocks = brick.blocks;
-            } else {
-                throw new Error("Missing blocks");
-            }
-        }
-        if (typeof color === "undefined") {
-            if (brick instanceof Brick) {
-                color = brick.color;
-            } else {
-                throw new Error("Missing color");
-            }
-        }
-
-        if (entry == null) {
-            entry = {
-                brick,
-                fromX: x,
-                fromY: y,
-                toX: x,
-                toY: y,
-                blocks,
-                color,
-                scale,
-                fromStamp: new Date().getTime(),
-            };
-        } else {
-            entry.fromX = entry.currentX;
-            entry.fromY = entry.currentY;
-            entry.toX = x;
-            entry.toY = y;
-            entry.blocks = blocks;
-            entry.color = color;
-            entry.scale = scale;
-            entry.fromStamp = new Date().getTime();
-        }
-
-        if (state.indexOf(entry) === -1) state.push(entry);
-    }
-
-    drawBricks() {
-        const removedGameEntries = this.clearState();
-        const BRICKSIZESCALE = 1.5;
-
-        const bricks = this.game.bricks;
-        for (const i in bricks) {
-            if (this.game.ghostDrawing && bricks[i].moving) {
-                const ghostColor = new Color(255, 255, 255, 0.2);
-                const tmp_lowestPos = bricks[i].getLowestPosition();
-                //this.drawBrickForm(bricks[i].blocks, this._gameCtx, bricks[i].x, tmp_lowestPos, ghostColor)
-                this.addToState({
-                    state: this._state.bricks.game,
-                    blocks: bricks[i].blocks,
-                    x: bricks[i].x,
-                    y: tmp_lowestPos,
-                    color: ghostColor,
-                });
-            }
-            //this.drawBrickForm(bricks[i].blocks, this._gameCtx, bricks[i].x, bricks[i].y, bricks[i].color);
-            this.addToState({
-                state: this._state.bricks.game,
-                old: removedGameEntries,
-                brick: bricks[i],
-            });
-        }
-
-        //this.drawBrickForm(this.game.brickforms[this.game.nextRandom], this._nextCtx,2,2,this.game.colors[this.game.nextRandom],BRICKSIZESCALE);
-        this.addToState({
-            state: this._state.bricks.next,
-            blocks: this.game.brickforms[this.game.nextRandom],
-            x: 2,
-            y: 2,
-            color: this.game.colors[this.game.nextRandom],
-            scale: BRICKSIZESCALE,
         });
-
-        if (this.game.holding != null) {
-            //this.drawBrickForm(this.game.holding.blocks, this._holdingCtx, 2, 2, this.game.holding.color, BRICKSIZESCALE);
-            this.addToState({
-                state: this._state.bricks.holding,
-                brick: this.game.holding,
-                x: 2,
-                y: 2,
-                scale: BRICKSIZESCALE,
-            });
-        }
     }
 
-    drawStates() {
-        this.drawState(this._state.bricks.holding, this._holdingCtx);
-        this.drawState(this._state.bricks.game, this._gameCtx);
-        this.drawState(this._state.bricks.next, this._nextCtx);
-    }
-
-    mix(min, max, percent) {
-        return min * (1 - percent) + max * percent;
-    }
-
-    updateBrickState(entry: StateValue) {
-        // if (
-        //     // disable
-        //     false &&
-        //     typeof entry.fromX === "number" &&
-        //     typeof entry.fromY === "number" &&
-        //     typeof entry.toX === "number" &&
-        //     typeof entry.toY === "number" &&
-        //     typeof entry.fromStamp === "number"
-        // ) {
-        // } else {
-        entry.currentX = entry.toX;
-        entry.currentY = entry.toY;
-        // }
-    }
-
-    drawState(entries: StateValue[], ctx: CanvasRenderingContext2D) {
-        for (const entry of entries) {
-            this.updateBrickState(entry);
-            this.drawBrickForm(
-                entry.blocks,
-                ctx,
-                entry.currentX,
-                entry.currentY,
-                entry.color,
-                entry.scale,
+    /** Draws a brick in the middle of the given area */
+    drawPreview(
+        ctx: OffscreenCanvasRenderingContext2D,
+        blocks: Blocks,
+        color: Color,
+        left: number,
+        top: number,
+        width: number,
+        height: number,
+    ) {
+        const xs: number[] = [];
+        const ys: number[] = [];
+        forEachBlock(blocks, (x, y) => {
+            xs.push(x);
+            ys.push(y);
+        });
+        const size = Math.max(1, Math.floor(Math.min(width, height) / PREVIEW_BLOCKS));
+        const offset = (values: number[], start: number, length: number) =>
+            Math.round(
+                start + (length - (Math.max(...values) + Math.min(...values) + 1) * size) / 2,
             );
-        }
+        const x0 = offset(xs, left, width);
+        const y0 = offset(ys, top, height);
+        forEachBlock(blocks, (x, y) =>
+            this.drawBlock(ctx, x0 + x * size, y0 + y * size, size, color),
+        );
     }
 
     drawBrickForm(
-        brickForm: Blocks,
-        ctx: CanvasRenderingContext2D,
+        ctx: OffscreenCanvasRenderingContext2D,
+        blocks: Blocks,
         x: number,
         y: number,
         color: Color,
-        scale = 1,
     ) {
-        for (const i1 in brickForm) {
-            for (const i2 in brickForm[i1]) {
-                if (brickForm[i1][i2] === true) {
-                    this.drawSquare(ctx, x + parseInt(i2), y + parseInt(i1), color, scale);
-                }
-            }
-        }
+        forEachBlock(blocks, (bx, by) => this.drawSquare(ctx, x + bx, y + by, color));
     }
 
-    drawSquare(ctx: CanvasRenderingContext2D, bx: number, by: number, color: Color, scale = 1) {
-        const brickSize = this.brickSize / scale;
+    drawSquare(
+        ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
+        bx: number,
+        by: number,
+        color: Color,
+    ) {
+        this.drawBlock(ctx, bx * this.brickSize, by * this.brickSize, this.brickSize, color);
+    }
 
-        const x = bx * brickSize;
-        const y = by * brickSize;
-        const w = brickSize;
-        const h = brickSize;
+    drawBlock(
+        ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
+        x: number,
+        y: number,
+        size: number,
+        color: Color,
+    ) {
+        const gap = Math.max(0.5, size / 28);
+        const inner = size - 2 * gap;
+        ctx.fillStyle = color.toRGBAString();
+        ctx.beginPath();
+        ctx.roundRect(x + gap, y + gap, inner, inner, size / 7);
+        ctx.fill();
+        // light from above
+        ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.fillRect(x + size * 0.14, y + size * 0.11, size * 0.72, size * 0.12);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+        ctx.fillRect(x + size * 0.14, y + size * 0.8, size * 0.72, size * 0.1);
+    }
 
-        let fstyle = new RadialGradient(ctx, x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, 40);
-        fstyle.addColor(0, color);
-        fstyle.addColor(1, color.alphaScale(0.5));
-        ctx.fillStyle = fstyle.compile();
-        ctx.fillRect(x, y, w, h);
-
-        fstyle = new LinearGradient(ctx, x + w / 2, y, x + w / 2, y + h);
-        fstyle.addColor(0.2, color.alpha(0.5));
-        fstyle.addColor(0, Color.Black().alpha(0.9));
-        ctx.fillStyle = fstyle.compile();
-        ctx.fillRect(x, y, w, h);
-
-        fstyle = new LinearGradient(ctx, x, y + h / 2, x + w, y + h / 2);
-        fstyle.addColor(0.3, color.scale(0.7).alpha(0));
-        fstyle.addColor(0, Color.Black().alpha(0.4));
-        ctx.fillStyle = fstyle.compile();
-        ctx.fillRect(x, y, w, h);
-
-        fstyle = new LinearGradient(ctx, x + w / 2, y, x + w / 2, y + h);
-        fstyle.addColor(0.8, color.scale(0.1).alpha(0));
-        fstyle.addColor(1, Color.Black());
-        ctx.fillStyle = fstyle.compile();
-        ctx.fillRect(x, y, w, h);
-
-        fstyle = new LinearGradient(ctx, x, y + h / 2, x + w, y + h / 2);
-        fstyle.addColor(0.8, color.scale(0.2).alpha(0));
-        fstyle.addColor(1, Color.Black());
-        ctx.fillStyle = fstyle.compile();
-        ctx.fillRect(x, y, w, h);
+    /** Shows where the brick will land */
+    drawGhostSquare(ctx: OffscreenCanvasRenderingContext2D, bx: number, by: number, color: Color) {
+        const size = this.brickSize;
+        const line = Math.max(1, size / 12);
+        const gap = line / 2 + size / 14;
+        ctx.beginPath();
+        ctx.roundRect(bx * size + gap, by * size + gap, size - 2 * gap, size - 2 * gap, size / 8);
+        ctx.fillStyle = color.alpha(0.14).toRGBAString();
+        ctx.fill();
+        ctx.lineWidth = line;
+        ctx.strokeStyle = color.toRGBAString();
+        ctx.stroke();
     }
 
     clearCanvas(ctx, w, h) {
@@ -345,7 +231,8 @@ export class WebGraphicEngine extends EngineBase {
     initRender() {
         this.render(true, true);
         this.game.addEvent("update-score", (score) => {
-            postMessage({ type: "update-score", score });
+            const { lines, level } = this.game;
+            postMessage({ type: "update-score", score, lines, level });
         });
     }
 
@@ -353,12 +240,11 @@ export class WebGraphicEngine extends EngineBase {
         // CTX GRAPHICS
         const game = this.game;
         if (force === true || game.PENDINGUPDATE) {
-            this.drawBricks();
             game.PENDINGUPDATE = false;
+            this.drawBoard();
+            this.drawHolding();
+            this.drawNext();
         }
-        this.clearCanvases();
-        this.drawGrid();
-        this.drawStates();
         if (loop === true) {
             requestAnimationFrame(() => this.render(false, loop));
         }

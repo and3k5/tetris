@@ -19,7 +19,6 @@ const options: Options = {
     setup: getValue(args, "setup"),
     next: getValue(args, "next"),
     simulate: getValue(args, "simulate") === "true",
-    logger: getValue(args, "logger"),
 };
 
 init(options, graphicEngine);

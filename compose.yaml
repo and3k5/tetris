@@ -1,0 +1,7 @@
+# Builds and serves the web version, e.g. as a preview on a private server.
+services:
+    tetris:
+        build: .
+        restart: unless-stopped
+        ports:
+            - "${TETRIS_PORT:-8090}:80"

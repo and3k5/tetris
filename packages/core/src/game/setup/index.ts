@@ -23,10 +23,8 @@ export interface ITetrisSetup {
     graphics?: unknown;
     sequence?: number[];
     nextBrick?: unknown;
-    logger?: boolean;
     simulator?: boolean;
     simulateMode?: "fast" | undefined;
-    simulation?: { type: "nextRandom"; val: number; time: number }[];
     clickTick?: boolean;
 }
 
@@ -47,8 +45,6 @@ export class TetrisSetup implements ITetrisSetup {
 
     private _nextBrick = null;
 
-    logger = false;
-
     constructor(
         brickforms: BrickFormBase[] | Blocks[],
         width,
@@ -63,11 +59,14 @@ export class TetrisSetup implements ITetrisSetup {
     }
     simulator?: boolean;
     simulateMode?: "fast";
-    simulation?: { type: "nextRandom"; val: number; time: number }[];
     clickTick?: boolean;
 
     get nextBrick() {
         return this._nextBrick;
+    }
+
+    set nextBrick(v) {
+        this._nextBrick = v;
     }
 
     get brickforms() {

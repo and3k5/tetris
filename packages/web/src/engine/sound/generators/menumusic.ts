@@ -12,6 +12,7 @@ export default function Sound(audioContext: AudioContext) {
 
     track1(tick, data, sampleRate);
     track2(tick, data, sampleRate);
+    addEcho(data, Math.round(sampleRate * tick * 1.5), 0.22);
 
     return buffer;
 }
@@ -22,7 +23,7 @@ function track1(tick, data, sampleRate) {
     const scale = function (start, count, scales) {
         for (let i = 0; i < count; i++) {
             const noteNumber = scales[i % scales.length];
-            note(data, start, noteToFreq(noteNumber), 0.04, sampleRate);
+            note(data, start, noteToFreq(noteNumber), 0.8, sampleRate);
             start += delay;
         }
         return start;
@@ -46,12 +47,24 @@ function track1(tick, data, sampleRate) {
 
 function track2(tick, data, sampleRate) {
     const delay = Math.floor(sampleRate * tick);
-    const noteLength = tick / 2;
+    const noteLength = tick * 0.95;
 
     const bass = function (start, count, noteNumber) {
         for (let i = 0; i < count; i++) {
-            note2(data, start + delay / 2, noteToFreq(noteNumber), noteLength, sampleRate);
-            note2(data, start + delay / 2, noteToFreq(noteNumber + 12), noteLength, sampleRate);
+            note2(
+                data,
+                start + Math.round(delay / 2),
+                noteToFreq(noteNumber),
+                noteLength,
+                sampleRate,
+            );
+            note2(
+                data,
+                start + Math.round(delay / 2),
+                noteToFreq(noteNumber + 12),
+                noteLength,
+                sampleRate,
+            );
             start += delay;
         }
         return start;
@@ -73,36 +86,42 @@ function track2(tick, data, sampleRate) {
     start = bass(start, 2, 24);
 }
 
-export function note(data: Float32Array, startIndex, freq, sampleDuration, sampleRate) {
-    const sampleLength = sampleRate * sampleDuration;
-    for (let i = 0; i < sampleLength; i++) {
-        // Math.random() is in [0; 1.0]
-        // audio needs to be in [-1.0; 1.0]
-        const ang = (i / sampleLength) * freq * (360 * sampleDuration);
-        let wave = Math.sin((ang * Math.PI) / 180);
-        if (wave > 0) {
-            wave = 1;
-        } else {
-            wave = -1;
-        }
-        const fadeOut = 1 - i / sampleLength;
-        const fadeOut2 = Math.min(i / (sampleLength / 32), 1);
-        const fadeIn = i / sampleLength;
-        const volume = 0.4;
-        data[startIndex + i] += fadeIn * wave * fadeOut * fadeOut2 * volume;
+/** Adds to the sound. What goes past the end continues at the start, so the loop has no gap. */
+function add(data: Float32Array, index: number, value: number) {
+    data[index % data.length] += value;
+}
+
+/** A soft bell: starts gently and rings out */
+function note(data: Float32Array, startIndex, freq, duration, sampleRate) {
+    const length = Math.floor(sampleRate * duration);
+    const attack = sampleRate * 0.015;
+    const step = (2 * Math.PI * freq) / sampleRate;
+    for (let i = 0; i < length; i++) {
+        const left = 1 - i / length;
+        const volume = 0.16 * Math.min(1, i / attack) * left * left * left;
+        // the overtone fades sooner, which makes the sound rounder
+        const wave = Math.sin(step * i) + 0.25 * left * left * Math.sin(2 * step * i);
+        add(data, startIndex + i, wave * volume);
     }
 }
 
-export function note2(data: Float32Array, startIndex, freq, sampleDuration, sampleRate) {
-    const sampleLength = sampleRate * sampleDuration;
-    for (let i = 0; i < sampleLength; i++) {
-        // Math.random() is in [0; 1.0]
-        // audio needs to be in [-1.0; 1.0]
-        const ang = (i / sampleLength) * freq * (360 * sampleDuration);
-        let wave = Math.sin((ang * Math.PI) / 180);
-        wave = Math.max(-1, Math.min(1, wave * 2));
-        const fadeOut2 = Math.min(i / (sampleLength / 32), 1);
-        const volume = 0.4;
-        data[startIndex + i] += wave * fadeOut2 * volume;
+/** A warm bass that swells and fades without clicks */
+function note2(data: Float32Array, startIndex, freq, duration, sampleRate) {
+    const length = Math.floor(sampleRate * duration);
+    const attack = 0.12;
+    const step = (2 * Math.PI * freq) / sampleRate;
+    for (let i = 0; i < length; i++) {
+        const position = i / length;
+        const fade =
+            position < attack
+                ? Math.sin((position / attack) * (Math.PI / 2))
+                : Math.cos(((position - attack) / (1 - attack)) * (Math.PI / 2));
+        add(data, startIndex + i, Math.sin(step * i) * fade * 0.13);
     }
+}
+
+/** Repeats the whole sound once, more quietly */
+function addEcho(data: Float32Array, delay: number, volume: number) {
+    const original = data.slice();
+    for (let i = 0; i < original.length; i++) add(data, i + delay, original[i] * volume);
 }

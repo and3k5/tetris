@@ -3,6 +3,8 @@ import { init } from "@tetris/core/game/init";
 import { INIT_TYPES } from "@tetris/core/extensions/addon";
 import { executeTick } from "@tetris/core/game/game-controller";
 
+const LINE_FLASH_MS = 260;
+
 let graphicEngine: WebGraphicEngine | undefined = undefined;
 let tetrisgame: ReturnType<typeof init> | undefined = undefined;
 
@@ -17,13 +19,21 @@ addEventListener("message", (event) => {
             nextOffscreenCanvas,
         });
         tetrisgame = init(options, graphicEngine);
+        // waits for the start screen
+        tetrisgame.paused = event.data.paused;
+        if (options.simulate == null && options.clickTick !== true)
+            tetrisgame.clearDelay = LINE_FLASH_MS;
 
         tetrisgame.addEvent("restart", () => {
             postMessage({ type: "restart" });
         });
 
-        tetrisgame.addEvent("setView", (name) => {
-            postMessage({ type: "setView", name });
+        tetrisgame.addEvent("lose", () => {
+            postMessage({ type: "lose" });
+        });
+
+        tetrisgame.addEvent("current-brick-change", () => {
+            postMessage({ type: "new-brick" });
         });
 
         if (options.sound !== "off") {
@@ -41,6 +51,12 @@ addEventListener("message", (event) => {
         }
 
         postMessage({ type: "inited" });
+    } else if (type === "resize") {
+        graphicEngine?.resize(event.data.sizes);
+    } else if (type === "pause") {
+        if (tetrisgame) tetrisgame.paused = event.data.paused;
+    } else if (type === "play-again") {
+        tetrisgame?.restart();
     } else if (type === "input") {
         const game = tetrisgame;
         if (!game) return;
@@ -52,17 +68,17 @@ addEventListener("message", (event) => {
             case "right":
                 game.input.right();
                 break;
-            case "down":
-                game.input.down();
+            case "softDown":
+                game.input.softDown();
+                break;
+            case "rotateLeft":
+                game.input.rotateLeft();
                 break;
             case "rotate":
                 game.input.rotate();
                 break;
             case "smash":
                 game.input.smashDown();
-                break;
-            case "holdingShift":
-                game.holdingShift();
                 break;
             case "hold":
                 game.input.hold();
@@ -73,9 +89,3 @@ addEventListener("message", (event) => {
         }
     }
 });
-
-// if (options.debug === "1") {
-//     import("./engine/debug").then((mod) =>
-//         mod.initDebug(container.parentElement, container.el, tetrisgame),
-//     );
-// }

@@ -12,9 +12,5 @@ export function initOptionsFromUrl(url: URL) {
     if (url.searchParams.get("clickTick") != null)
         options.clickTick = url.searchParams.get("clickTick") === "1";
 
-    if (url.searchParams.get("logger") != null) options.logger = url.searchParams.get("logger");
-
     if (url.searchParams.get("view") != null) options.view = url.searchParams.get("view");
-
-    if (url.searchParams.get("debug") != null) options.debug = url.searchParams.get("debug");
 }
