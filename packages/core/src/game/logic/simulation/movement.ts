@@ -3,10 +3,10 @@ import { Score } from "./simulate-rating";
 
 export class Movement {
     x: number;
-    y: number;
-    brickMatrix: unknown;
+    y?: number;
+    brickMatrix?: unknown;
     score: Score | null;
-    constructor({ x, y, brickMatrix }: { x: number; y: number; brickMatrix: unknown }) {
+    constructor({ x, y, brickMatrix }: { x: number; y?: number; brickMatrix?: unknown }) {
         this.x = x;
         this.y = y;
         this.brickMatrix = brickMatrix;
@@ -42,7 +42,11 @@ export class SimpleMovement extends Movement {
                 return;
             }
 
+            const { x, rotation } = movingBrick;
             game.moveTowards(this.x, this.rotation);
+            // something is in the way, so there is nothing better to do
+            if (movingBrick.x === x && movingBrick.rotation === rotation && movingBrick.moving)
+                game.input.smashDown();
         };
 
         return result;
